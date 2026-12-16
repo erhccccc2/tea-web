@@ -1,12 +1,12 @@
 /**
  * 茶室藏珍｜Notion 三表雙向同步橋樑 (Google Apps Script)
- * 請將下方 CONFIG 的 5 個設定值替換為您的 Notion Integration Token、資料庫 ID 與自訂安全驗證碼 (PIN)
+ * 對應資料庫：茶品庫 (TEA_DB_ID)、購買記錄 (PURCHASE_DB_ID)、飲茶報告 (BREW_DB_ID)
  */
 const CONFIG = {
   NOTION_TOKEN: 'secret_請替換為您的Notion_Token',
-  TEA_DB_ID: '請替換為茶葉主表_32位_Database_ID',
+  TEA_DB_ID: '請替換為茶品庫_32位_Database_ID',
   PURCHASE_DB_ID: '請替換為購買記錄_32位_Database_ID',
-  BREW_DB_ID: '請替換為沖泡日記_32位_Database_ID',
+  BREW_DB_ID: '請替換為飲茶報告_32位_Database_ID',
   SYNC_PIN: '1234'
 };
 
@@ -42,7 +42,7 @@ function doGet(e) {
       return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入有效的 NOTION_TOKEN。' });
     }
     if (!cfg.teaDbId) {
-      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入茶葉主表資料庫 ID (TEA_DB_ID)。' });
+      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入茶品庫資料庫 ID (TEA_DB_ID)。' });
     }
 
     const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);
@@ -81,7 +81,7 @@ function doPost(e) {
 
     if (body.action === 'add_brew') {
       if (!cfg.brewDbId) {
-        return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定沖泡日記資料庫 ID (BREW_DB_ID)。' });
+        return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定飲茶報告資料庫 ID (BREW_DB_ID)。' });
       }
       const created = createBrewDiaryPage(cfg.brewDbId, cfg.token, body);
       return jsonResponse({ ok: true, pageId: created.id });
@@ -122,15 +122,21 @@ function formatTeaMasterPage(page) {
 function formatGenericPage(page) {
   const props = {};
   const relations = [];
+  const relationMap = {};
   const rawProps = page.properties || {};
 
   Object.keys(rawProps).forEach(function (key) {
     const prop = rawProps[key];
     props[key] = extractPropValue(prop);
     if (prop && prop.type === 'relation' && Array.isArray(prop.relation)) {
+      const ids = [];
       prop.relation.forEach(function (rel) {
-        if (rel && rel.id) relations.push(rel.id);
+        if (rel && rel.id) {
+          ids.push(rel.id);
+          if (relations.indexOf(rel.id) === -1) relations.push(rel.id);
+        }
       });
+      relationMap[key] = ids;
     }
   });
 
@@ -139,6 +145,7 @@ function formatGenericPage(page) {
     createdTime: page.created_time || '',
     lastEditedTime: page.last_edited_time || '',
     relations: relations,
+    relationMap: relationMap,
     properties: props
   };
 }
@@ -191,8 +198,12 @@ function extractPropValue(prop) {
       return prop.formula[prop.formula.type] !== undefined ? prop.formula[prop.formula.type] : '';
     case 'rollup':
       if (!prop.rollup) return '';
-      if (prop.rollup.type === 'number') return prop.rollup.number;
-      if (prop.rollup.type === 'array') return (prop.rollup.array || []).map(extractPropValue).join(', ');
+      if (prop.rollup.type === 'number') {
+        return prop.rollup.number !== null && prop.rollup.number !== undefined ? prop.rollup.number : '';
+      }
+      if (prop.rollup.type === 'array') {
+        return (prop.rollup.array || []).map(extractPropValue).join(', ');
+      }
       return '';
     default:
       return '';
@@ -209,11 +220,11 @@ function createBrewDiaryPage(brewDbId, token, body) {
     const lower = name.toLowerCase();
     if (def.type === 'title') {
       properties[name] = { title: [{ text: { content: String(body.teaName || '茶室沖泡') } }] };
-    } else if (def.type === 'relation' && body.teaPageId) {
+    } else if (def.type === 'relation' && body.teaPageId && (/所泡茶品|茶品庫|茶葉|tea/.test(lower) || !properties[name])) {
       properties[name] = { relation: [{ id: body.teaPageId }] };
     } else if (def.type === 'date' && body.date) {
       properties[name] = { date: { start: String(body.date).slice(0, 10) } };
-    } else if (def.type === 'number' && /dose|weight|amount|克|份量|投茶/.test(lower)) {
+    } else if (def.type === 'number' && /消耗茶量|dose|weight|amount|克|份量|投茶/.test(lower)) {
       properties[name] = { number: Number(body.dose) || 5 };
     } else if (def.type === 'rich_text' && /note|comment|筆記|心得|備註/.test(lower)) {
       properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App 快速泡茶紀錄') } }] };

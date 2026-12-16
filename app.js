@@ -38,17 +38,25 @@
   ];
 
   const DEFAULT_SYNC_MAPPING = {
-    name: 'Name,名稱,茶名,茶葉名稱',
-    category: 'Type,分類,茶類,品種',
-    year: 'Year,年份,產年',
-    notes: 'Notes,備註,筆記,簡介',
-    tea: 'Tea,茶葉,關聯茶葉,茶葉名稱,品名',
-    date: 'Date,日期,購買時間,購買日期,沖泡日期',
-    shop: 'Shop,店舖,購買店舖,來源,商店',
-    weight: 'Weight,份量,購買份量,重量,克數,投茶量',
-    price: 'Price,價錢,價格,金額',
-    temp: 'Temp,水溫,溫度',
-    time: 'Time,時間,沖泡時間,出湯時間'
+    name: '品名,Name,名稱,茶名,茶葉名稱',
+    category: '茶類,Type,分類,品種',
+    year: '年份,Year,產年',
+    notes: '描述,備註,Notes,筆記,簡介',
+    tea: '茶品庫,所泡茶品,Tea,茶葉,關聯茶葉,茶葉名稱,品名',
+    date: '日期,Date,購買時間,購買日期,沖泡日期',
+    shop: '店家,Shop,店舖,購買店舖,來源,商店',
+    weight: '進貨重量(g),進貨重量,消耗茶量(g),消耗茶量,Weight,份量,購買份量,重量,克數,投茶量',
+    price: '買入價格,Price,價錢,價格,金額',
+    temp: '水溫,Temp,溫度',
+    time: '沖泡時間,Time,時間,出湯時間',
+    handy: '隨手可取,Handy',
+    totalIn: '總進貨量',
+    totalOut: '總消耗量',
+    batch: '購買批次,批次,開喝',
+    pack: '包裝',
+    status: '狀況',
+    teaware: '茶具',
+    selection: '選取'
   };
 
   function fuzzyNormalizeCategory(raw) {
@@ -349,6 +357,7 @@
     menuDrawer: document.getElementById('menu-drawer'),
     menuNotionSync: document.getElementById('menu-notion-sync'),
     menuSyncNow: document.getElementById('menu-sync-now'),
+    menuClearCacheSync: document.getElementById('menu-clear-cache-sync'),
     syncStatusNote: document.getElementById('sync-status-note'),
     menuNotionWizard: document.getElementById('menu-notion-wizard'),
     notionSyncModal: document.getElementById('notion-sync-modal'),
@@ -1436,6 +1445,7 @@
       year: item.year ? Number(item.year) || '' : '',
       purchaseDate: String(item.purchaseDate || '').trim(),
       shop: String(item.shop || '').trim(),
+      handy: Boolean(item.handy),
       weight: item.weight !== '' && item.weight !== null && item.weight !== undefined ? Math.max(0, Number(item.weight) || 0) : 0,
       unit: ['g', '兩', '餅'].includes(item.unit) ? item.unit : 'g',
       price: item.price !== '' && item.price !== null && item.price !== undefined ? Math.max(0, Number(item.price) || 0) : 0,
@@ -1460,6 +1470,10 @@
 
     el.menuNotionSync.addEventListener('click', () => { el.menuDrawer.hidden = true; openNotionSyncModal(); });
     el.menuSyncNow.addEventListener('click', () => { el.menuDrawer.hidden = true; syncFromNotion(false); });
+    el.menuClearCacheSync.addEventListener('click', () => {
+      el.menuDrawer.hidden = true;
+      clearLocalCacheAndResync();
+    });
     el.btnSaveSync.addEventListener('click', saveSyncSettingsFromUI);
     el.btnSyncNow.addEventListener('click', () => { saveSyncSettingsFromUI(true); syncFromNotion(false); });
     el.btnCopyCodeGs.addEventListener('click', copyCodeGsToClipboard);
@@ -1811,6 +1825,7 @@
           <div class="tea-badges">
             ${tea.category ? `<span class="badge badge-category">${escapeHtml(tea.category)}</span>` : ''}
             ${tea.year ? `<span class="badge badge-year">${escapeHtml(String(tea.year))} 年</span>` : ''}
+            ${tea.handy ? '<span class="badge" style="background:#EFF4EC;color:#4C6643;">隨手可取</span>' : ''}
             ${isDepleted ? '<span class="badge badge-depleted">已飲完</span>' : ''}
           </div>
           <div class="tea-card-actions">
@@ -1931,9 +1946,9 @@
         ${purchases.length === 0 ? '<p style="font-size:0.84rem;color:#94A3B8;margin:0;">暫無明細（可直接編輯或透過 Notion 購買記錄 CSV 匯入）。</p>' : `
           <div class="table-scroll">
             <table class="preview-table">
-              <thead><tr><th>購買日期</th><th>店舖</th><th>份量</th><th>金額 (HKD)</th></tr></thead>
+              <thead><tr><th>購買批次</th><th>日期</th><th>包裝</th><th>重量</th><th>金額</th><th>狀況</th><th>備註</th></tr></thead>
               <tbody>
-                ${purchases.map((p) => `<tr><td>${escapeHtml(p.date || '—')}</td><td>${escapeHtml(p.shop || '—')}</td><td>${p.weight} ${escapeHtml(p.unit || 'g')}</td><td>${p.price ? 'HK$ ' + p.price : '—'}</td></tr>`).join('')}
+                ${purchases.map((p) => `<tr><td>${escapeHtml(p.batch || '—')}</td><td>${escapeHtml(p.date || '—')}</td><td>${escapeHtml(p.pack || '—')}</td><td>${p.weight} ${escapeHtml(p.unit || 'g')}</td><td>${p.price ? 'HK$ ' + p.price : '—'}</td><td>${escapeHtml(p.status || '—')}</td><td>${escapeHtml(p.notes || p.shop || '—')}</td></tr>`).join('')}
               </tbody>
             </table>
           </div>
@@ -1946,7 +1961,7 @@
           <div class="timeline-list">
             ${diaries.map((d) => `
               <div class="timeline-item">
-                <div class="timeline-date">${escapeHtml(d.date || '未記日期')} · 投茶 ${d.dose || 5}g ${d.temp ? '· ' + escapeHtml(d.temp) : ''} ${d.time ? '· ' + escapeHtml(d.time) : ''}</div>
+                <div class="timeline-date">${escapeHtml(d.date || '未記日期')} ${d.title ? '· ' + escapeHtml(d.title) : ''} · 消耗 ${d.dose || 5}g ${d.teaware ? '· ' + escapeHtml(d.teaware) : ''} ${d.selection ? '· ' + escapeHtml(d.selection) : ''} ${d.temp ? '· ' + escapeHtml(d.temp) : ''} ${d.time ? '· ' + escapeHtml(d.time) : ''}</div>
                 <div>${escapeHtml(d.notes || '（無文字筆記）')}</div>
               </div>
             `).join('')}
@@ -2526,9 +2541,26 @@
 
 
   // =========================================================
-  // 7. Notion API 雙向同步、自訂欄位對照與封面圖壓縮快取
+  // 7. Notion API 雙向同步、批次前綴清洗、欄位對照與封面圖快取
   // =========================================================
-  const CODE_GS_TEMPLATE = "/**\n * 茶室藏珍｜Notion 三表雙向同步橋樑 (Google Apps Script)\n * 請將下方 CONFIG 的 5 個設定值替換為您的 Notion Integration Token、資料庫 ID 與自訂安全驗證碼 (PIN)\n */\nconst CONFIG = {\n  NOTION_TOKEN: 'secret_請替換為您的Notion_Token',\n  TEA_DB_ID: '請替換為茶葉主表_32位_Database_ID',\n  PURCHASE_DB_ID: '請替換為購買記錄_32位_Database_ID',\n  BREW_DB_ID: '請替換為沖泡日記_32位_Database_ID',\n  SYNC_PIN: '1234'\n};\n\nconst NOTION_VERSION = '2022-06-28';\n\nfunction getCleanConfig() {\n  return {\n    token: String(CONFIG.NOTION_TOKEN || '').trim(),\n    teaDbId: cleanDatabaseId(CONFIG.TEA_DB_ID),\n    purchaseDbId: cleanDatabaseId(CONFIG.PURCHASE_DB_ID),\n    brewDbId: cleanDatabaseId(CONFIG.BREW_DB_ID),\n    pin: String(CONFIG.SYNC_PIN || '').trim()\n  };\n}\n\nfunction cleanDatabaseId(raw) {\n  const s = String(raw || '').trim();\n  if (!s || s.indexOf('請替換') !== -1) return '';\n  const match = s.match(/([a-f0-9]{32})/i);\n  if (match) return match[1];\n  return s.replace(/-/g, '');\n}\n\nfunction doGet(e) {\n  try {\n    const cfg = getCleanConfig();\n    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';\n\n    if (!cfg.pin || pin !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，請確認與 Code.gs 中的 SYNC_PIN 一致。' });\n    }\n    if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入有效的 NOTION_TOKEN。' });\n    }\n    if (!cfg.teaDbId) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入茶葉主表資料庫 ID (TEA_DB_ID)。' });\n    }\n\n    const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);\n    const purchases = cfg.purchaseDbId ? queryAllPages(cfg.purchaseDbId, cfg.token).map(formatGenericPage) : [];\n    const diaries = cfg.brewDbId ? queryAllPages(cfg.brewDbId, cfg.token).map(formatGenericPage) : [];\n\n    return jsonResponse({\n      ok: true,\n      syncedAt: new Date().toISOString(),\n      counts: {\n        masters: masters.length,\n        purchases: purchases.length,\n        diaries: diaries.length\n      },\n      masters: masters,\n      purchases: purchases,\n      diaries: diaries\n    });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction doPost(e) {\n  try {\n    const cfg = getCleanConfig();\n    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';\n    const body = JSON.parse(rawBody);\n\n    if (!cfg.pin || String(body.pin || '').trim() !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，無法回寫 Notion。' });\n    }\n    if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定 NOTION_TOKEN。' });\n    }\n\n    if (body.action === 'add_brew') {\n      if (!cfg.brewDbId) {\n        return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定沖泡日記資料庫 ID (BREW_DB_ID)。' });\n      }\n      const created = createBrewDiaryPage(cfg.brewDbId, cfg.token, body);\n      return jsonResponse({ ok: true, pageId: created.id });\n    }\n\n    return jsonResponse({ ok: false, error: '不支援的操作類型' });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction queryAllPages(databaseId, token) {\n  if (!databaseId) return [];\n  const results = [];\n  let hasMore = true;\n  let startCursor = null;\n\n  while (hasMore) {\n    const payload = { page_size: 100 };\n    if (startCursor) payload.start_cursor = startCursor;\n\n    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload, token);\n    if (Array.isArray(res.results)) {\n      Array.prototype.push.apply(results, res.results);\n    }\n    hasMore = Boolean(res.has_more);\n    startCursor = res.next_cursor || null;\n  }\n  return results;\n}\n\nfunction formatTeaMasterPage(page) {\n  const base = formatGenericPage(page);\n  base.coverUrl = extractCoverUrl(page);\n  return base;\n}\n\nfunction formatGenericPage(page) {\n  const props = {};\n  const relations = [];\n  const rawProps = page.properties || {};\n\n  Object.keys(rawProps).forEach(function (key) {\n    const prop = rawProps[key];\n    props[key] = extractPropValue(prop);\n    if (prop && prop.type === 'relation' && Array.isArray(prop.relation)) {\n      prop.relation.forEach(function (rel) {\n        if (rel && rel.id) relations.push(rel.id);\n      });\n    }\n  });\n\n  return {\n    id: page.id,\n    createdTime: page.created_time || '',\n    lastEditedTime: page.last_edited_time || '',\n    relations: relations,\n    properties: props\n  };\n}\n\nfunction extractCoverUrl(page) {\n  if (page && page.cover) {\n    if (page.cover.type === 'external' && page.cover.external && page.cover.external.url) {\n      return page.cover.external.url;\n    }\n    if (page.cover.type === 'file' && page.cover.file && page.cover.file.url) {\n      return page.cover.file.url;\n    }\n  }\n  const rawProps = (page && page.properties) ? page.properties : {};\n  const keys = Object.keys(rawProps);\n  for (var i = 0; i < keys.length; i++) {\n    const prop = rawProps[keys[i]];\n    if (prop && prop.type === 'files' && Array.isArray(prop.files) && prop.files.length > 0) {\n      const f = prop.files[0];\n      if (f.type === 'external' && f.external && f.external.url) return f.external.url;\n      if (f.type === 'file' && f.file && f.file.url) return f.file.url;\n    }\n  }\n  return '';\n}\n\nfunction extractPropValue(prop) {\n  if (!prop || !prop.type) return '';\n  switch (prop.type) {\n    case 'title':\n      return (prop.title || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'rich_text':\n      return (prop.rich_text || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'select':\n      return prop.select ? prop.select.name : '';\n    case 'status':\n      return prop.status ? prop.status.name : '';\n    case 'multi_select':\n      return (prop.multi_select || []).map(function (s) { return s.name; }).join(', ');\n    case 'number':\n      return prop.number !== null && prop.number !== undefined ? prop.number : '';\n    case 'date':\n      return prop.date && prop.date.start ? prop.date.start : '';\n    case 'url':\n      return prop.url || '';\n    case 'checkbox':\n      return prop.checkbox ? 'true' : 'false';\n    case 'formula':\n      if (!prop.formula) return '';\n      return prop.formula[prop.formula.type] !== undefined ? prop.formula[prop.formula.type] : '';\n    case 'rollup':\n      if (!prop.rollup) return '';\n      if (prop.rollup.type === 'number') return prop.rollup.number;\n      if (prop.rollup.type === 'array') return (prop.rollup.array || []).map(extractPropValue).join(', ');\n      return '';\n    default:\n      return '';\n  }\n}\n\nfunction createBrewDiaryPage(brewDbId, token, body) {\n  const db = notionFetch('/databases/' + brewDbId, 'get', null, token);\n  const schema = db.properties || {};\n  const properties = {};\n\n  Object.keys(schema).forEach(function (name) {\n    const def = schema[name];\n    const lower = name.toLowerCase();\n    if (def.type === 'title') {\n      properties[name] = { title: [{ text: { content: String(body.teaName || '茶室沖泡') } }] };\n    } else if (def.type === 'relation' && body.teaPageId) {\n      properties[name] = { relation: [{ id: body.teaPageId }] };\n    } else if (def.type === 'date' && body.date) {\n      properties[name] = { date: { start: String(body.date).slice(0, 10) } };\n    } else if (def.type === 'number' && /dose|weight|amount|克|份量|投茶/.test(lower)) {\n      properties[name] = { number: Number(body.dose) || 5 };\n    } else if (def.type === 'rich_text' && /note|comment|筆記|心得|備註/.test(lower)) {\n      properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App 快速泡茶紀錄') } }] };\n    }\n  });\n\n  return notionFetch('/pages', 'post', {\n    parent: { database_id: brewDbId },\n    properties: properties\n  }, token);\n}\n\nfunction notionFetch(path, method, payload, token) {\n  const options = {\n    method: method,\n    headers: {\n      'Authorization': 'Bearer ' + token,\n      'Notion-Version': NOTION_VERSION,\n      'Content-Type': 'application/json'\n    },\n    muteHttpExceptions: true\n  };\n  if (payload) options.payload = JSON.stringify(payload);\n\n  const response = UrlFetchApp.fetch('https://api.notion.com/v1' + path, options);\n  const code = response.getResponseCode();\n  const data = JSON.parse(response.getContentText() || '{}');\n\n  if (code === 401) throw new Error('Notion API 驗證失敗 (401)：請檢查 NOTION_TOKEN 是否正確。');\n  if (code === 404) throw new Error('找不到 Notion 資料庫 (404)：請確認 Database ID 正確，且已在該資料庫右上角「Connections」加入您的 Integration。');\n  if (code >= 400) throw new Error('Notion API 錯誤 (' + code + ')：' + (data.message || '未知錯誤'));\n  return data;\n}\n\nfunction jsonResponse(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
+  const CODE_GS_TEMPLATE = "/**\n * 茶室藏珍｜Notion 三表雙向同步橋樑 (Google Apps Script)\n * 對應資料庫：茶品庫 (TEA_DB_ID)、購買記錄 (PURCHASE_DB_ID)、飲茶報告 (BREW_DB_ID)\n */\nconst CONFIG = {\n  NOTION_TOKEN: 'secret_請替換為您的Notion_Token',\n  TEA_DB_ID: '請替換為茶品庫_32位_Database_ID',\n  PURCHASE_DB_ID: '請替換為購買記錄_32位_Database_ID',\n  BREW_DB_ID: '請替換為飲茶報告_32位_Database_ID',\n  SYNC_PIN: '1234'\n};\n\nconst NOTION_VERSION = '2022-06-28';\n\nfunction getCleanConfig() {\n  return {\n    token: String(CONFIG.NOTION_TOKEN || '').trim(),\n    teaDbId: cleanDatabaseId(CONFIG.TEA_DB_ID),\n    purchaseDbId: cleanDatabaseId(CONFIG.PURCHASE_DB_ID),\n    brewDbId: cleanDatabaseId(CONFIG.BREW_DB_ID),\n    pin: String(CONFIG.SYNC_PIN || '').trim()\n  };\n}\n\nfunction cleanDatabaseId(raw) {\n  const s = String(raw || '').trim();\n  if (!s || s.indexOf('請替換') !== -1) return '';\n  const match = s.match(/([a-f0-9]{32})/i);\n  if (match) return match[1];\n  return s.replace(/-/g, '');\n}\n\nfunction doGet(e) {\n  try {\n    const cfg = getCleanConfig();\n    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';\n\n    if (!cfg.pin || pin !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，請確認與 Code.gs 中的 SYNC_PIN 一致。' });\n    }\n    if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入有效的 NOTION_TOKEN。' });\n    }\n    if (!cfg.teaDbId) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入茶品庫資料庫 ID (TEA_DB_ID)。' });\n    }\n\n    const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);\n    const purchases = cfg.purchaseDbId ? queryAllPages(cfg.purchaseDbId, cfg.token).map(formatGenericPage) : [];\n    const diaries = cfg.brewDbId ? queryAllPages(cfg.brewDbId, cfg.token).map(formatGenericPage) : [];\n\n    return jsonResponse({\n      ok: true,\n      syncedAt: new Date().toISOString(),\n      counts: {\n        masters: masters.length,\n        purchases: purchases.length,\n        diaries: diaries.length\n      },\n      masters: masters,\n      purchases: purchases,\n      diaries: diaries\n    });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction doPost(e) {\n  try {\n    const cfg = getCleanConfig();\n    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';\n    const body = JSON.parse(rawBody);\n\n    if (!cfg.pin || String(body.pin || '').trim() !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，無法回寫 Notion。' });\n    }\n    if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定 NOTION_TOKEN。' });\n    }\n\n    if (body.action === 'add_brew') {\n      if (!cfg.brewDbId) {\n        return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定飲茶報告資料庫 ID (BREW_DB_ID)。' });\n      }\n      const created = createBrewDiaryPage(cfg.brewDbId, cfg.token, body);\n      return jsonResponse({ ok: true, pageId: created.id });\n    }\n\n    return jsonResponse({ ok: false, error: '不支援的操作類型' });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction queryAllPages(databaseId, token) {\n  if (!databaseId) return [];\n  const results = [];\n  let hasMore = true;\n  let startCursor = null;\n\n  while (hasMore) {\n    const payload = { page_size: 100 };\n    if (startCursor) payload.start_cursor = startCursor;\n\n    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload, token);\n    if (Array.isArray(res.results)) {\n      Array.prototype.push.apply(results, res.results);\n    }\n    hasMore = Boolean(res.has_more);\n    startCursor = res.next_cursor || null;\n  }\n  return results;\n}\n\nfunction formatTeaMasterPage(page) {\n  const base = formatGenericPage(page);\n  base.coverUrl = extractCoverUrl(page);\n  return base;\n}\n\nfunction formatGenericPage(page) {\n  const props = {};\n  const relations = [];\n  const relationMap = {};\n  const rawProps = page.properties || {};\n\n  Object.keys(rawProps).forEach(function (key) {\n    const prop = rawProps[key];\n    props[key] = extractPropValue(prop);\n    if (prop && prop.type === 'relation' && Array.isArray(prop.relation)) {\n      const ids = [];\n      prop.relation.forEach(function (rel) {\n        if (rel && rel.id) {\n          ids.push(rel.id);\n          if (relations.indexOf(rel.id) === -1) relations.push(rel.id);\n        }\n      });\n      relationMap[key] = ids;\n    }\n  });\n\n  return {\n    id: page.id,\n    createdTime: page.created_time || '',\n    lastEditedTime: page.last_edited_time || '',\n    relations: relations,\n    relationMap: relationMap,\n    properties: props\n  };\n}\n\nfunction extractCoverUrl(page) {\n  if (page && page.cover) {\n    if (page.cover.type === 'external' && page.cover.external && page.cover.external.url) {\n      return page.cover.external.url;\n    }\n    if (page.cover.type === 'file' && page.cover.file && page.cover.file.url) {\n      return page.cover.file.url;\n    }\n  }\n  const rawProps = (page && page.properties) ? page.properties : {};\n  const keys = Object.keys(rawProps);\n  for (var i = 0; i < keys.length; i++) {\n    const prop = rawProps[keys[i]];\n    if (prop && prop.type === 'files' && Array.isArray(prop.files) && prop.files.length > 0) {\n      const f = prop.files[0];\n      if (f.type === 'external' && f.external && f.external.url) return f.external.url;\n      if (f.type === 'file' && f.file && f.file.url) return f.file.url;\n    }\n  }\n  return '';\n}\n\nfunction extractPropValue(prop) {\n  if (!prop || !prop.type) return '';\n  switch (prop.type) {\n    case 'title':\n      return (prop.title || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'rich_text':\n      return (prop.rich_text || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'select':\n      return prop.select ? prop.select.name : '';\n    case 'status':\n      return prop.status ? prop.status.name : '';\n    case 'multi_select':\n      return (prop.multi_select || []).map(function (s) { return s.name; }).join(', ');\n    case 'number':\n      return prop.number !== null && prop.number !== undefined ? prop.number : '';\n    case 'date':\n      return prop.date && prop.date.start ? prop.date.start : '';\n    case 'url':\n      return prop.url || '';\n    case 'checkbox':\n      return prop.checkbox ? 'true' : 'false';\n    case 'formula':\n      if (!prop.formula) return '';\n      return prop.formula[prop.formula.type] !== undefined ? prop.formula[prop.formula.type] : '';\n    case 'rollup':\n      if (!prop.rollup) return '';\n      if (prop.rollup.type === 'number') {\n        return prop.rollup.number !== null && prop.rollup.number !== undefined ? prop.rollup.number : '';\n      }\n      if (prop.rollup.type === 'array') {\n        return (prop.rollup.array || []).map(extractPropValue).join(', ');\n      }\n      return '';\n    default:\n      return '';\n  }\n}\n\nfunction createBrewDiaryPage(brewDbId, token, body) {\n  const db = notionFetch('/databases/' + brewDbId, 'get', null, token);\n  const schema = db.properties || {};\n  const properties = {};\n\n  Object.keys(schema).forEach(function (name) {\n    const def = schema[name];\n    const lower = name.toLowerCase();\n    if (def.type === 'title') {\n      properties[name] = { title: [{ text: { content: String(body.teaName || '茶室沖泡') } }] };\n    } else if (def.type === 'relation' && body.teaPageId && (/所泡茶品|茶品庫|茶葉|tea/.test(lower) || !properties[name])) {\n      properties[name] = { relation: [{ id: body.teaPageId }] };\n    } else if (def.type === 'date' && body.date) {\n      properties[name] = { date: { start: String(body.date).slice(0, 10) } };\n    } else if (def.type === 'number' && /消耗茶量|dose|weight|amount|克|份量|投茶/.test(lower)) {\n      properties[name] = { number: Number(body.dose) || 5 };\n    } else if (def.type === 'rich_text' && /note|comment|筆記|心得|備註/.test(lower)) {\n      properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App 快速泡茶紀錄') } }] };\n    }\n  });\n\n  return notionFetch('/pages', 'post', {\n    parent: { database_id: brewDbId },\n    properties: properties\n  }, token);\n}\n\nfunction notionFetch(path, method, payload, token) {\n  const options = {\n    method: method,\n    headers: {\n      'Authorization': 'Bearer ' + token,\n      'Notion-Version': NOTION_VERSION,\n      'Content-Type': 'application/json'\n    },\n    muteHttpExceptions: true\n  };\n  if (payload) options.payload = JSON.stringify(payload);\n\n  const response = UrlFetchApp.fetch('https://api.notion.com/v1' + path, options);\n  const code = response.getResponseCode();\n  const data = JSON.parse(response.getContentText() || '{}');\n\n  if (code === 401) throw new Error('Notion API 驗證失敗 (401)：請檢查 NOTION_TOKEN 是否正確。');\n  if (code === 404) throw new Error('找不到 Notion 資料庫 (404)：請確認 Database ID 正確，且已在該資料庫右上角「Connections」加入您的 Integration。');\n  if (code >= 400) throw new Error('Notion API 錯誤 (' + code + ')：' + (data.message || '未知錯誤'));\n  return data;\n}\n\nfunction jsonResponse(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
+
+  // 自動剝離購買批次前綴（如 "1 黃崗天成牡丹王"、"1 (1) 黃崗天成牡丹王"、"1 (2) 2022 荒野牡丹"）
+  function cleanBatchPrefix(raw) {
+    const base = cleanNotionRelation(raw);
+    if (!base) return '';
+    return base.replace(/^\s*\d+(?:\s*\(\d+\))*\s+/, '').trim();
+  }
+
+  function clearLocalCacheAndResync() {
+    if (!window.confirm('確定要清空本機快取並重新從 Notion 同步嗎？')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(BREW_LOGS_KEY);
+    teas = [];
+    brewLogs = [];
+    renderAll();
+    syncFromNotion(false);
+  }
 
   function setSyncDiagnostic(type, message) {
     if (!el.syncDiagnosticBanner) return;
@@ -2645,6 +2677,29 @@
     return '';
   }
 
+  function resolveLinkedTea(record, preferredRelProp, teaByNotionId, teaByName, teaByCleanName) {
+    // 第一順位：Relation Page ID 精準綁定
+    if (record.relationMap && Array.isArray(record.relationMap[preferredRelProp])) {
+      for (const relId of record.relationMap[preferredRelProp]) {
+        if (teaByNotionId.has(relId)) return teaByNotionId.get(relId);
+      }
+    }
+    if (Array.isArray(record.relations)) {
+      for (const relId of record.relations) {
+        if (teaByNotionId.has(relId)) return teaByNotionId.get(relId);
+      }
+    }
+    // 第二順位：文字名稱備援清洗（剝離 "1 (1) " 等批次前綴）
+    const relText = getMappedProp(record.properties, 'tea');
+    const batchText = getMappedProp(record.properties, 'batch');
+    const candidates = [relText, batchText].map(cleanBatchPrefix).filter(Boolean);
+    for (const c of candidates) {
+      if (teaByName.has(c)) return teaByName.get(c);
+      if (teaByCleanName.has(c)) return teaByCleanName.get(c);
+    }
+    return null;
+  }
+
   async function syncFromNotion(silent = false) {
     if (!syncConfig.gasUrl) {
       if (!silent) {
@@ -2673,7 +2728,8 @@
       const nextTeas = [];
       const teaByNotionId = new Map();
       const teaByName = new Map();
-      const hasMasterWeightMap = new Map();
+      const teaByCleanName = new Map();
+      const rollupRemainMap = new Map();
 
       (data.masters || []).forEach((m) => {
         const name = cleanNotionRelation(getMappedProp(m.properties, 'name'));
@@ -2682,9 +2738,13 @@
         const rawCat = getMappedProp(m.properties, 'category');
         const yearMatch = getMappedProp(m.properties, 'year').match(/\d{4}/);
         const notes = getMappedProp(m.properties, 'notes');
-        const masterWeightRaw = getMappedProp(m.properties, 'weight');
-        const hasMasterWeight = masterWeightRaw !== '';
-        const parsedMasterW = hasMasterWeight ? parseWeightAndUnit(masterWeightRaw) : { weight: 0, unit: 'g' };
+        const shop = getMappedProp(m.properties, 'shop');
+        const handy = getMappedProp(m.properties, 'handy') === 'true';
+
+        const totalInRaw = getMappedProp(m.properties, 'totalIn');
+        const totalOutRaw = getMappedProp(m.properties, 'totalOut');
+        const hasRollup = totalInRaw !== '' || totalOutRaw !== '';
+        const rollupWeight = hasRollup ? Math.max(0, Number(((Number(totalInRaw) || 0) - (Number(totalOutRaw) || 0)).toFixed(2))) : 0;
 
         const tea = normalizeTeaRecord({
           id: prev ? prev.id : generateId(),
@@ -2693,8 +2753,10 @@
           rawCategory: rawCat || (prev ? prev.rawCategory : ''),
           category: rawCat || (prev ? prev.category : ''),
           year: yearMatch ? Number(yearMatch[0]) : (prev ? prev.year : ''),
-          weight: hasMasterWeight ? parsedMasterW.weight : 0,
-          unit: hasMasterWeight ? parsedMasterW.unit : 'g',
+          shop: shop || (prev ? prev.shop : ''),
+          handy,
+          weight: hasRollup ? rollupWeight : 0,
+          unit: 'g',
           notes: notes || (prev ? prev.notes : ''),
           coverUrl: m.coverUrl || (prev ? prev.coverUrl : ''),
           coverDataUrl: prev ? prev.coverDataUrl : '',
@@ -2705,36 +2767,32 @@
         nextTeas.push(tea);
         teaByNotionId.set(m.id, tea);
         teaByName.set(name, tea);
-        hasMasterWeightMap.set(tea.id, hasMasterWeight);
+        teaByCleanName.set(cleanBatchPrefix(name), tea);
+        rollupRemainMap.set(tea.id, hasRollup);
       });
 
       let matchedPurchases = 0;
       (data.purchases || []).forEach((p) => {
-        let target = null;
-        if (Array.isArray(p.relations)) {
-          for (const relId of p.relations) {
-            if (teaByNotionId.has(relId)) { target = teaByNotionId.get(relId); break; }
-          }
-        }
-        if (!target) {
-          const relName = cleanNotionRelation(getMappedProp(p.properties, 'tea'));
-          if (relName && teaByName.has(relName)) target = teaByName.get(relName);
-        }
+        const target = resolveLinkedTea(p, '茶品庫', teaByNotionId, teaByName, teaByCleanName);
         if (!target) return;
 
         matchedPurchases++;
+        const batch = getMappedProp(p.properties, 'batch');
+        const pack = getMappedProp(p.properties, 'pack');
+        const status = getMappedProp(p.properties, 'status');
+        const notes = getMappedProp(p.properties, 'notes');
         const { weight, unit } = parseWeightAndUnit(getMappedProp(p.properties, 'weight'));
         const price = parsePrice(getMappedProp(p.properties, 'price'));
         const rawDate = getMappedProp(p.properties, 'date') || (p.createdTime ? String(p.createdTime).slice(0, 10) : '');
         const date = parseDateString(rawDate);
-        const shop = getMappedProp(p.properties, 'shop');
+        const shop = getMappedProp(p.properties, 'shop') || target.shop;
 
-        target.purchases.push({ date, shop, weight, unit, price });
+        target.purchases.push({ batch, date, pack, weight, unit, price, status, shop, notes });
         target.price = Number(((Number(target.price) || 0) + price).toFixed(2));
         if (date && (!target.purchaseDate || date > target.purchaseDate)) target.purchaseDate = date;
-        if (shop) target.shop = shop;
+        if (shop && !target.shop) target.shop = shop;
 
-        if (!hasMasterWeightMap.get(target.id)) {
+        if (!rollupRemainMap.get(target.id)) {
           if (target.unit === unit || (target.weight === 0 && target.purchases.length === 1)) {
             target.unit = unit;
             target.weight = Number(((Number(target.weight) || 0) + weight).toFixed(2));
@@ -2746,33 +2804,32 @@
         }
       });
 
+      // 購買記錄依日期排序（新至舊）
+      nextTeas.forEach((t) => {
+        t.purchases.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      });
+
       let matchedDiaries = 0;
       const notionBrewEntries = new Map();
       (data.diaries || []).forEach((d) => {
-        let target = null;
-        if (Array.isArray(d.relations)) {
-          for (const relId of d.relations) {
-            if (teaByNotionId.has(relId)) { target = teaByNotionId.get(relId); break; }
-          }
-        }
-        if (!target) {
-          const relName = cleanNotionRelation(getMappedProp(d.properties, 'tea'));
-          if (relName && teaByName.has(relName)) target = teaByName.get(relName);
-        }
+        const target = resolveLinkedTea(d, '所泡茶品', teaByNotionId, teaByName, teaByCleanName);
         if (!target) return;
 
         matchedDiaries++;
+        const title = getMappedProp(d.properties, 'batch');
         const rawDate = getMappedProp(d.properties, 'date') || (d.createdTime ? String(d.createdTime).slice(0, 10) : '');
         const date = parseDateString(rawDate);
         const rawDose = getMappedProp(d.properties, 'weight');
         const parsedDose = rawDose ? parseWeightAndUnit(rawDose).weight : 5;
         const dose = parsedDose > 0 ? parsedDose : 5;
+        const teaware = getMappedProp(d.properties, 'teaware');
+        const selection = getMappedProp(d.properties, 'selection');
         const temp = getMappedProp(d.properties, 'temp');
         const time = getMappedProp(d.properties, 'time');
         const notes = getMappedProp(d.properties, 'notes');
 
-        target.diaries.push({ notionId: d.id, date, dose, temp, time, notes });
-        if (!hasMasterWeightMap.get(target.id) && target.unit === 'g') {
+        target.diaries.push({ notionId: d.id, title, date, dose, teaware, selection, temp, time, notes });
+        if (!rollupRemainMap.get(target.id) && target.unit === 'g') {
           target.weight = Math.max(0, Number(((Number(target.weight) || 0) - dose).toFixed(2)));
         }
         if (date) {
@@ -2784,9 +2841,12 @@
         }
       });
 
+      nextTeas.forEach((t) => {
+        t.diaries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      });
+
       if (nextTeas.length > 0) {
         teas = nextTeas;
-        // 保留本機手動沖泡紀錄，並以 Notion page.id 去重合併雲端沖泡紀錄
         const localOnlyLogs = brewLogs.filter((entry) => {
           if (typeof entry === 'object' && entry !== null && String(entry.id || '').startsWith('notion-')) return false;
           return true;
@@ -2801,7 +2861,7 @@
 
       syncConfig.lastSyncedAt = data.syncedAt || new Date().toISOString();
       saveSyncConfig();
-      const okMsg = `✅ 同步成功：共載入 ${nextTeas.length} 款茶葉、${matchedPurchases} 筆購買、${matchedDiaries} 篇沖泡日記`;
+      const okMsg = `✅ 同步成功：共載入 ${nextTeas.length} 款茶葉、${matchedPurchases} 筆購買、${matchedDiaries} 篇飲茶報告`;
       setSyncDiagnostic('ok', okMsg);
       if (!silent) showToast(okMsg);
     } catch (err) {
