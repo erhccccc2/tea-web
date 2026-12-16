@@ -586,11 +586,11 @@
   }
 
   const SPOT_CONFIG = {
-    cabinet:  { xPct: 26, yPct: 80, scale: 0.95, facingLeft: true,  pose: 'standing' },
-    brewing:  { xPct: 49, yPct: 74, scale: 0.92, facingLeft: false, pose: 'brewing' },
-    window:   { xPct: 48, yPct: 58, scale: 0.76, facingLeft: false, pose: 'standing' },
-    swinging: { xPct: 73, yPct: 66, scale: 0.84, facingLeft: true,  pose: 'sitting' },
-    rug:      { xPct: 46, yPct: 83, scale: 0.98, facingLeft: false, pose: 'sitting' }
+    cabinet:  { xPct: 27, yPct: 82, scale: 0.95, facingLeft: true,  pose: 'standing' },
+    brewing:  { xPct: 47, yPct: 75, scale: 0.88, facingLeft: false, pose: 'brewing' },
+    window:   { xPct: 41, yPct: 68, scale: 0.76, facingLeft: false, pose: 'standing' },
+    swinging: { xPct: 74, yPct: 69, scale: 0.80, facingLeft: true,  pose: 'sitting' },
+    rug:      { xPct: 34, yPct: 88, scale: 0.95, facingLeft: false, pose: 'sitting' }
   };
 
   function getWindowWeatherBubble() {

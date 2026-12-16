@@ -1439,13 +1439,13 @@ h1, h2, h3 {
 #hotspot-window  { left: 31%; top: 10%; width: 35%; height: 48%; }
 #hotspot-table   { left: 39%; top: 63%; width: 21%; height: 15%; }
 #hotspot-chair   { left: 65%; top: 16%; width: 17%; height: 52%; }
-#hotspot-rug     { left: 34%; top: 77%; width: 25%; height: 18%; }
+#hotspot-rug     { left: 26%; top: 77%; width: 24%; height: 19%; }
 
 /* 外層容器：專責定點座標、固定景深縮放與柔和淡入淡出 */
 .cat-actor {
   position: absolute;
-  left: 46%;
-  top: 83%;
+  left: 34%;
+  top: 88%;
   height: 36%;
   width: auto;
   transform: translate(-50%, -100%) scale(var(--cat-scale, 1));
@@ -1511,7 +1511,7 @@ h1, h2, h3 {
 
 /* 2.5D 遮擋層次：泡茶時下半身微幅被茶桌遮擋；坐吊椅時微幅被椅框包覆 */
 .cat-actor.is-brewing .cat-sprite-inner {
-  clip-path: inset(0 0 11% 0);
+  clip-path: inset(0 0 28% 0);
 }
 
 .cat-actor.is-swinging .cat-sprite-inner {
