@@ -2144,3 +2144,109 @@ h1, h2, h3 {
   outline-offset: 4px;
   border-radius: 10px;
 }
+
+/* v42：沖泡記錄日誌雙數據卡與精簡操作列 */
+.report-drilldown-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.report-fullyear-btn {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--accent-primary, #5C7A67);
+  cursor: pointer;
+  border-radius: 999px;
+  transition: background-color 0.16s ease;
+}
+.report-fullyear-btn:hover {
+  background-color: rgba(92, 122, 103, 0.12);
+}
+.report-fullyear-btn.is-active {
+  background-color: var(--accent-primary, #5C7A67);
+  color: #FFFFFF;
+}
+.report-insights-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.insight-mini-card {
+  background: var(--bg-subtle, #F8FAFC);
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.insight-card-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.insight-top-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.insight-top-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+.insight-top-rank {
+  font-weight: 700;
+  color: var(--accent-primary, #5C7A67);
+  flex-shrink: 0;
+}
+.insight-top-name {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--text-ink);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.insight-top-name:hover {
+  color: var(--accent-primary, #5C7A67);
+  text-decoration: underline;
+}
+.insight-top-count {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.insight-fav-cat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-ink);
+  margin-top: 2px;
+}
+.insight-fav-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.insight-fav-sub {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}

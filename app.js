@@ -293,7 +293,7 @@
   let handyFilterOnly = false;
   let activeStatFilter = 'instock';
   let reportYear = 2026;
-  let reportDrillMonth = null;
+  let reportDrillMonth = new Date().getMonth() + 1;
 
   let customAssets = { bgDataUrl: '', catSlots: {} };
   let probedAssets = { bgImg: null, nightBgImg: null, catUrls: {} };
@@ -352,7 +352,8 @@
     reportDrilldown: document.getElementById('report-drilldown'),
     reportDrilldownTitle: document.getElementById('report-drilldown-title'),
     btnCloseDrilldown: document.getElementById('btn-close-drilldown'),
-    reportMonthPills: document.getElementById('report-month-pills'),
+    btnShowFullYear: document.getElementById('btn-show-full-year'),
+    reportInsightsGrid: document.getElementById('report-insights-grid'),
     reportDrilldownList: document.getElementById('report-drilldown-list'),
     statInstockCount: document.getElementById('stat-instock-count'),
     statTotalGrams: document.getElementById('stat-total-grams'),
@@ -1855,17 +1856,25 @@
         renderMonthlyReport();
       });
     }
+    if (el.btnShowFullYear) {
+      el.btnShowFullYear.addEventListener('click', (e) => {
+        e.stopPropagation();
+        reportDrillMonth = 0;
+        renderMonthlyReport();
+      });
+    }
     if (el.reportCard) {
       el.reportCard.addEventListener('click', (e) => {
         if (e.target.closest('.report-year-switcher') || e.target.closest('.report-drilldown')) return;
         const barCol = e.target.closest('.bar-col[data-month]');
         if (barCol) {
           const m = Number(barCol.getAttribute('data-month'));
-          reportDrillMonth = reportDrillMonth === m ? null : m;
-        } else {
-          reportDrillMonth = reportDrillMonth === 0 ? null : 0;
+          reportDrillMonth = m;
+          renderMonthlyReport();
+        } else if (reportDrillMonth === null) {
+          reportDrillMonth = new Date().getMonth() + 1;
+          renderMonthlyReport();
         }
-        renderMonthlyReport();
       });
     }
 
@@ -2047,23 +2056,18 @@
     }
     el.reportDrilldown.hidden = false;
     el.reportDrilldownTitle.textContent = reportDrillMonth === 0
-      ? `${reportYear} 年全部飲茶報告`
-      : `${reportYear} 年 ${reportDrillMonth} 月飲茶報告`;
+      ? `${reportYear} 年全年沖泡記錄`
+      : `${reportYear} 年 ${reportDrillMonth} 月沖泡記錄`;
 
-    const pills = [{ m: 0, label: '全部月份' }, ...Array.from({ length: 12 }, (_, i) => ({ m: i + 1, label: `${i + 1}月` }))];
-    el.reportMonthPills.innerHTML = pills.map((p) =>
-      `<button type="button" class="report-month-pill ${reportDrillMonth === p.m ? 'is-active' : ''}" data-pill-month="${p.m}">${p.label}</button>`
-    ).join('');
+    if (el.btnShowFullYear) {
+      el.btnShowFullYear.classList.toggle('is-active', reportDrillMonth === 0);
+    }
 
-    el.reportMonthPills.querySelectorAll('.report-month-pill').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        reportDrillMonth = Number(btn.getAttribute('data-pill-month'));
-        renderMonthlyReport();
-      });
-    });
+    const yearEntries = [];
+    const periodEntries = [];
+    const teaCountMap = new Map();
+    const catCountMap = new Map();
 
-    const entries = [];
     teas.forEach((tea) => {
       (tea.diaries || []).forEach((d) => {
         if (!d.date) return;
@@ -2072,18 +2076,75 @@
         const y = dt.getFullYear();
         const m = dt.getMonth() + 1;
         if (y !== reportYear) return;
-        if (reportDrillMonth > 0 && m !== reportDrillMonth) return;
-        entries.push({ tea, diary: d });
+
+        yearEntries.push({ tea, diary: d });
+        const prevTea = teaCountMap.get(tea.id) || { tea, count: 0 };
+        prevTea.count += 1;
+        teaCountMap.set(tea.id, prevTea);
+
+        if (reportDrillMonth === 0 || m === reportDrillMonth) {
+          periodEntries.push({ tea, diary: d });
+          const catName = tea.category || '其他';
+          catCountMap.set(catName, (catCountMap.get(catName) || 0) + 1);
+        }
       });
     });
-    entries.sort((a, b) => (b.diary.date || '').localeCompare(a.diary.date || ''));
 
-    if (entries.length === 0) {
-      el.reportDrilldownList.innerHTML = '<p style="font-size:0.84rem;color:#94A3B8;margin:4px 0;">此時段尚無飲茶報告明細。</p>';
+    periodEntries.sort((a, b) => (b.diary.date || '').localeCompare(a.diary.date || ''));
+
+    if (el.reportInsightsGrid) {
+      const top3 = [...teaCountMap.values()].sort((a, b) => b.count - a.count).slice(0, 3);
+      const top3Html = top3.length === 0
+        ? '<span style="font-size:0.78rem;color:#94A3B8;">暫無紀錄</span>'
+        : `<div class="insight-top-list">${top3.map((item, idx) => `
+            <div class="insight-top-item">
+              <span class="insight-top-rank">${idx + 1}.</span>
+              <button type="button" class="insight-top-name" data-open-tea="${escapeHtml(item.tea.id)}" title="${escapeHtml(item.tea.name)}">${escapeHtml(item.tea.name)}</button>
+              <span class="insight-top-count">${item.count} 次</span>
+            </div>
+          `).join('')}</div>`;
+
+      const favTitle = reportDrillMonth === 0 ? '🍵 年度最愛茶類' : '🍵 當月最愛茶類';
+      const sortedCats = [...catCountMap.entries()].sort((a, b) => b[1] - a[1]);
+      let favHtml = '<span style="font-size:0.78rem;color:#94A3B8;">暫無紀錄</span>';
+      if (sortedCats.length > 0) {
+        const [favCat, favCnt] = sortedCats[0];
+        const pct = Math.round((favCnt / Math.max(1, periodEntries.length)) * 100);
+        const catColor = getCategoryColor(favCat);
+        favHtml = `
+          <div class="insight-fav-cat">
+            <span class="insight-fav-dot" style="background-color:${catColor}"></span>
+            <span>${escapeHtml(favCat)} · ${favCnt} 次</span>
+          </div>
+          <div class="insight-fav-sub">佔該時段沖泡 ${pct}%</div>
+        `;
+      }
+
+      el.reportInsightsGrid.innerHTML = `
+        <div class="insight-mini-card">
+          <div class="insight-card-title">🏆 年度最常泡 TOP 3</div>
+          ${top3Html}
+        </div>
+        <div class="insight-mini-card">
+          <div class="insight-card-title">${favTitle}</div>
+          ${favHtml}
+        </div>
+      `;
+
+      el.reportInsightsGrid.querySelectorAll('[data-open-tea]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openDetailModal(btn.getAttribute('data-open-tea'));
+        });
+      });
+    }
+
+    if (periodEntries.length === 0) {
+      el.reportDrilldownList.innerHTML = '<p style="font-size:0.84rem;color:#94A3B8;margin:4px 0;">此時段尚無沖泡記錄明細。</p>';
       return;
     }
 
-    el.reportDrilldownList.innerHTML = entries.map(({ tea, diary }) => {
+    el.reportDrilldownList.innerHTML = periodEntries.map(({ tea, diary }) => {
       const cover = tea.coverDataUrl || tea.coverUrl || '';
       const catColor = getCategoryColor(tea.category);
       const teaware = diary.teaware || diary.temp || '';

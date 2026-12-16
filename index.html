@@ -165,11 +165,11 @@
       <div class="category-pills" id="category-pills"></div>
     </section>
 
-    <!-- 月度飲茶報告卡片 -->
-    <section class="report-card" id="report-card" aria-label="月度飲茶報告">
+    <!-- 沖泡記錄日誌卡片 -->
+    <section class="report-card" id="report-card" aria-label="沖泡記錄日誌">
       <div class="report-header">
         <div class="report-title-group">
-          <h2>飲茶報告</h2>
+          <h2>沖泡記錄日誌</h2>
           <p class="report-summary" id="report-summary">年度共沖泡 0 次 · 本月 0 次</p>
         </div>
         <div class="report-year-switcher">
@@ -183,10 +183,13 @@
 
       <div class="report-drilldown" id="report-drilldown" hidden>
         <div class="report-drilldown-header">
-          <span class="report-drilldown-title" id="report-drilldown-title">飲茶明細</span>
-          <button type="button" class="icon-btn" id="btn-close-drilldown" aria-label="收合飲茶明細">✕</button>
+          <span class="report-drilldown-title" id="report-drilldown-title">沖泡記錄明細</span>
+          <div class="report-drilldown-actions">
+            <button type="button" class="report-fullyear-btn" id="btn-show-full-year">顯示全年紀錄</button>
+            <button type="button" class="icon-btn" id="btn-close-drilldown" aria-label="收合沖泡明細">✕</button>
+          </div>
         </div>
-        <div class="report-month-pills" id="report-month-pills"></div>
+        <div class="report-insights-grid" id="report-insights-grid"></div>
         <div class="report-drilldown-list" id="report-drilldown-list"></div>
       </div>
     </section>
