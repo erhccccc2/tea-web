@@ -24,17 +24,17 @@
   ];
 
   const CATEGORY_RULES = [
-    { name: '福白', keywords: ['福白', '福鼎白茶', '白毫銀針', '白牡丹', '貢眉', '壽眉'] },
-    { name: '雲白', keywords: ['雲白', '雲南白茶', '月光白'] },
-    { name: '鳳凰單欉', keywords: ['鳳凰單欉', '鳳凰單叢', '單欉', '單叢', '凤凰单丛'] },
-    { name: '岩茶', keywords: ['岩茶', '武夷岩茶', '水仙', '肉桂', '大紅袍'] },
-    { name: '烏龍茶系', keywords: ['烏龍茶系', '烏龍', '青茶', '鐵觀音', '高山茶', '凍頂', '東方美人', '包種'] },
-    { name: '紅茶', keywords: ['紅茶', '正山小種', '金駿眉', '祁門', '滇紅', '英紅', '日月潭', '阿薩姆', '大吉嶺'] },
-    { name: '熟茶', keywords: ['熟茶', '熟普', '普洱熟茶', '黑茶', '六堡', '安化', '茯磚', '老茶頭', '柑普', '小青柑'] },
+    { name: '福白', keywords: ['福白', '福鼎白茶', '白毫銀針', '白毫银针', '白牡丹', '貢眉', '贡眉', '壽眉', '寿眉'] },
+    { name: '雲白', keywords: ['雲白', '云白', '雲南白茶', '云南白茶', '月光白'] },
+    { name: '鳳凰單欉', keywords: ['鳳凰單欉', '鳳凰單叢', '單欉', '單叢', '凤凰单丛', '凤凰单枞', '单丛', '单枞', '鴨屎香', '鸭屎香'] },
+    { name: '岩茶', keywords: ['岩茶', '武夷岩茶', '水仙', '肉桂', '大紅袍', '大红袍'] },
+    { name: '烏龍茶系', keywords: ['烏龍茶系', '乌龙茶系', '烏龍', '乌龙', '青茶', '鐵觀音', '铁观音', '高山茶', '凍頂', '冻顶', '東方美人', '东方美人', '包種', '包种'] },
+    { name: '紅茶', keywords: ['紅茶', '红茶', '正山小種', '正山小种', '金駿眉', '金骏眉', '祁門', '祁门', '滇紅', '滇红', '英紅', '英红', '日月潭', '阿薩姆', '阿萨姆', '大吉嶺', '大吉岭'] },
+    { name: '熟茶', keywords: ['熟茶', '熟普', '普洱熟茶', '黑茶', '六堡', '安化', '茯磚', '茯砖', '老茶頭', '老茶头', '柑普', '小青柑'] },
     { name: '生茶', keywords: ['生茶', '生普', '普洱生茶', '普洱茶'] },
-    { name: '黃茶', keywords: ['黃茶', '君山銀針', '蒙頂黃芽', '霍山黃芽'] },
-    { name: '綠茶', keywords: ['綠茶', '龍井', '碧螺春', '毛峰', '瓜片', '猴魁', '抹茶', '煎茶', '玉露'] },
-    { name: '樣品', keywords: ['樣品', '茶樣', '試飲'] }
+    { name: '黃茶', keywords: ['黃茶', '黄茶', '君山銀針', '君山银针', '蒙頂黃芽', '蒙顶黄芽', '霍山黃芽', '霍山黄芽'] },
+    { name: '綠茶', keywords: ['綠茶', '绿茶', '龍井', '龙井', '碧螺春', '毛峰', '瓜片', '猴魁', '抹茶', '煎茶', '玉露'] },
+    { name: '樣品', keywords: ['樣品', '样品', '茶樣', '茶样', '試飲', '试饮'] }
   ];
 
   const DEFAULT_SYNC_MAPPING = {
@@ -52,6 +52,7 @@
     handy: '隨手可取,Handy',
     totalIn: '總進貨量',
     totalOut: '總消耗量',
+    avgPrice: '平均單價,單價',
     batch: '購買批次,批次,開喝',
     pack: '包裝',
     status: '狀況',
@@ -291,6 +292,7 @@
   let activeCategory = '';
   let activeStatFilter = 'instock';
   let reportYear = 2026;
+  let reportDrillMonth = null;
 
   let customAssets = { bgDataUrl: '', catSlots: {} };
   let probedAssets = { bgImg: null, catUrls: {} };
@@ -338,7 +340,13 @@
     reportYearLabel: document.getElementById('report-year-label'),
     btnYearPrev: document.getElementById('btn-year-prev'),
     btnYearNext: document.getElementById('btn-year-next'),
+    reportCard: document.getElementById('report-card'),
     monthlyBarChart: document.getElementById('monthly-bar-chart'),
+    reportDrilldown: document.getElementById('report-drilldown'),
+    reportDrilldownTitle: document.getElementById('report-drilldown-title'),
+    btnCloseDrilldown: document.getElementById('btn-close-drilldown'),
+    reportMonthPills: document.getElementById('report-month-pills'),
+    reportDrilldownList: document.getElementById('report-drilldown-list'),
     statInstockCount: document.getElementById('stat-instock-count'),
     statTotalGrams: document.getElementById('stat-total-grams'),
     statTotalValue: document.getElementById('stat-total-value'),
@@ -1447,6 +1455,9 @@
       shop: String(item.shop || '').trim(),
       handy: Boolean(item.handy),
       weight: item.weight !== '' && item.weight !== null && item.weight !== undefined ? Math.max(0, Number(item.weight) || 0) : 0,
+      totalIn: item.totalIn !== '' && item.totalIn !== null && item.totalIn !== undefined ? Math.max(0, Number(item.totalIn) || 0) : 0,
+      totalOut: item.totalOut !== '' && item.totalOut !== null && item.totalOut !== undefined ? Math.max(0, Number(item.totalOut) || 0) : 0,
+      avgPrice: item.avgPrice !== '' && item.avgPrice !== null && item.avgPrice !== undefined ? Math.max(0, Number(item.avgPrice) || 0) : 0,
       unit: ['g', '兩', '餅'].includes(item.unit) ? item.unit : 'g',
       price: item.price !== '' && item.price !== null && item.price !== undefined ? Math.max(0, Number(item.price) || 0) : 0,
       notes: String(item.notes || '').trim(),
@@ -1598,8 +1609,28 @@
       renderTeaList();
     });
 
-    el.btnYearPrev.addEventListener('click', () => { reportYear -= 1; renderMonthlyReport(); });
-    el.btnYearNext.addEventListener('click', () => { reportYear += 1; renderMonthlyReport(); });
+    el.btnYearPrev.addEventListener('click', (e) => { e.stopPropagation(); reportYear -= 1; renderMonthlyReport(); });
+    el.btnYearNext.addEventListener('click', (e) => { e.stopPropagation(); reportYear += 1; renderMonthlyReport(); });
+    if (el.btnCloseDrilldown) {
+      el.btnCloseDrilldown.addEventListener('click', (e) => {
+        e.stopPropagation();
+        reportDrillMonth = null;
+        renderMonthlyReport();
+      });
+    }
+    if (el.reportCard) {
+      el.reportCard.addEventListener('click', (e) => {
+        if (e.target.closest('.report-year-switcher') || e.target.closest('.report-drilldown')) return;
+        const barCol = e.target.closest('.bar-col[data-month]');
+        if (barCol) {
+          const m = Number(barCol.getAttribute('data-month'));
+          reportDrillMonth = reportDrillMonth === m ? null : m;
+        } else {
+          reportDrillMonth = reportDrillMonth === 0 ? null : 0;
+        }
+        renderMonthlyReport();
+      });
+    }
 
     el.statCards.forEach((card) => {
       card.addEventListener('click', () => {
@@ -1720,17 +1751,102 @@
 
     const maxVal = Math.max(1, ...monthlyCounts);
     el.monthlyBarChart.innerHTML = monthlyCounts.map((val, idx) => {
+      const m = idx + 1;
       const heightPct = val > 0 ? Math.max(14, Math.round((val / maxVal) * 100)) : 0;
+      const isActive = reportDrillMonth === m ? 'is-active' : '';
       return `
-        <div class="bar-col">
+        <div class="bar-col ${isActive}" data-month="${m}" title="點擊查看 ${reportYear} 年 ${m} 月飲茶報告">
           <div class="bar-track">
             ${val > 0 ? `<span class="bar-val">${val}</span>` : ''}
             <div class="bar-fill ${val === 0 ? 'is-zero' : ''}" style="height: ${heightPct}%"></div>
           </div>
-          <span class="bar-label">${idx + 1}月</span>
+          <span class="bar-label">${m}月</span>
         </div>
       `;
     }).join('');
+
+    renderReportDrilldown();
+  }
+
+  function renderReportDrilldown() {
+    if (!el.reportDrilldown) return;
+    if (reportDrillMonth === null) {
+      el.reportDrilldown.hidden = true;
+      return;
+    }
+    el.reportDrilldown.hidden = false;
+    el.reportDrilldownTitle.textContent = reportDrillMonth === 0
+      ? `${reportYear} 年全部飲茶報告`
+      : `${reportYear} 年 ${reportDrillMonth} 月飲茶報告`;
+
+    const pills = [{ m: 0, label: '全部月份' }, ...Array.from({ length: 12 }, (_, i) => ({ m: i + 1, label: `${i + 1}月` }))];
+    el.reportMonthPills.innerHTML = pills.map((p) =>
+      `<button type="button" class="report-month-pill ${reportDrillMonth === p.m ? 'is-active' : ''}" data-pill-month="${p.m}">${p.label}</button>`
+    ).join('');
+
+    el.reportMonthPills.querySelectorAll('.report-month-pill').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        reportDrillMonth = Number(btn.getAttribute('data-pill-month'));
+        renderMonthlyReport();
+      });
+    });
+
+    const entries = [];
+    teas.forEach((tea) => {
+      (tea.diaries || []).forEach((d) => {
+        if (!d.date) return;
+        const dt = new Date(d.date);
+        if (Number.isNaN(dt.getTime())) return;
+        const y = dt.getFullYear();
+        const m = dt.getMonth() + 1;
+        if (y !== reportYear) return;
+        if (reportDrillMonth > 0 && m !== reportDrillMonth) return;
+        entries.push({ tea, diary: d });
+      });
+    });
+    entries.sort((a, b) => (b.diary.date || '').localeCompare(a.diary.date || ''));
+
+    if (entries.length === 0) {
+      el.reportDrilldownList.innerHTML = '<p style="font-size:0.84rem;color:#94A3B8;margin:4px 0;">此時段尚無飲茶報告明細。</p>';
+      return;
+    }
+
+    el.reportDrilldownList.innerHTML = entries.map(({ tea, diary }) => {
+      const cover = tea.coverDataUrl || tea.coverUrl || '';
+      const catColor = getCategoryColor(tea.category);
+      const teaware = diary.teaware || diary.temp || '';
+      const pack = diary.selection || diary.time || '';
+      return `
+        <div class="report-brew-card">
+          <div class="report-brew-head">
+            <div class="report-brew-thumb">
+              ${cover
+                ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(tea.name)}" loading="lazy" />`
+                : `<span class="tea-thumb-dot" style="background-color:${catColor}"></span>`}
+            </div>
+            <div style="flex:1;min-width:0;">
+              <button type="button" class="report-brew-title-btn" data-open-tea="${escapeHtml(tea.id)}">${escapeHtml(tea.name)}</button>
+              <div class="report-brew-meta" style="margin-top:3px;">
+                <span>${escapeHtml(diary.date || '未記日期')}</span>
+                <span class="cat-dot-badge"><i style="background:${catColor}"></i>${escapeHtml(tea.category || '其他')}</span>
+                <span>消耗 ${diary.dose || 5}g</span>
+                ${teaware ? `<span>茶具：${escapeHtml(teaware)}</span>` : ''}
+                ${pack ? `<span>包裝：${escapeHtml(pack)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          ${diary.notes ? `<div class="pre-wrap" style="font-size:0.84rem;color:#334155;">${escapeHtml(diary.notes)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    el.reportDrilldownList.querySelectorAll('[data-open-tea]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openDetailModal(btn.getAttribute('data-open-tea'));
+      });
+    });
   }
 
   function renderFourStats() {
@@ -1862,16 +1978,24 @@
             <span class="tea-meta-value ${weightClass}">${formattedWeight} ${escapeHtml(tea.unit)}</span>
           </div>
           <div class="tea-meta-item">
+            <span class="tea-meta-label">總進貨量</span>
+            <span class="tea-meta-value">${(Number(tea.totalIn) || 0) > 0 ? `${Number(tea.totalIn)} g` : '—'}</span>
+          </div>
+          <div class="tea-meta-item">
             <span class="tea-meta-label">購買價錢</span>
             <span class="tea-meta-value">${tea.price > 0 ? `HK$ ${Number(tea.price).toLocaleString('zh-Hant')}` : '—'}</span>
+          </div>
+          <div class="tea-meta-item">
+            <span class="tea-meta-label">平均單價</span>
+            <span class="tea-meta-value">${(Number(tea.avgPrice) || 0) > 0 ? `HK$ ${Number(tea.avgPrice).toFixed(2)}/g` : '—'}</span>
           </div>
           <div class="tea-meta-item">
             <span class="tea-meta-label">購買店舖</span>
             <span class="tea-meta-value">${tea.shop ? escapeHtml(tea.shop) : '—'}</span>
           </div>
           <div class="tea-meta-item">
-            <span class="tea-meta-label">購買時間</span>
-            <span class="tea-meta-value">${tea.purchaseDate ? escapeHtml(tea.purchaseDate) : '—'}</span>
+            <span class="tea-meta-label">沖泡次數</span>
+            <span class="tea-meta-value">${(tea.diaries || []).length} 次</span>
           </div>
         </div>
 
@@ -1925,12 +2049,18 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="diary-temp">水溫</label>
-              <input type="text" id="diary-temp" placeholder="例如：95°C" />
+              <label for="diary-teaware">茶具</label>
+              <input type="text" id="diary-teaware" placeholder="例如：紫砂壺、蓋碗、舊記錄" />
             </div>
             <div class="form-group">
-              <label for="diary-time">出湯時間</label>
-              <input type="text" id="diary-time" placeholder="例如：10秒" />
+              <label for="diary-selection">包裝</label>
+              <input type="text" id="diary-selection" list="diary-pack-options" placeholder="散茶、泡袋、拆餅茶、小方片…" />
+              <datalist id="diary-pack-options">
+                <option value="散茶"></option>
+                <option value="泡袋"></option>
+                <option value="拆餅茶"></option>
+                <option value="小方片"></option>
+              </datalist>
             </div>
           </div>
           <div class="form-group">
@@ -1942,13 +2072,41 @@
       </div>
 
       <div>
-        <h3 class="detail-section-title">購買記錄明細（${purchases.length} 筆）</h3>
-        ${purchases.length === 0 ? '<p style="font-size:0.84rem;color:#94A3B8;margin:0;">暫無明細（可直接編輯或透過 Notion 購買記錄 CSV 匯入）。</p>' : `
+        <h3 class="detail-section-title">購買記錄明細（${purchases.length} 筆，點擊列展開完整細節）</h3>
+        ${purchases.length === 0 ? '<p style="font-size:0.84rem;color:#94A3B8;margin:0;">暫無明細（可直接編輯或透過 Notion 同步匯入）。</p>' : `
           <div class="table-scroll">
             <table class="preview-table">
-              <thead><tr><th>購買批次</th><th>日期</th><th>包裝</th><th>重量</th><th>金額</th><th>狀況</th><th>備註</th></tr></thead>
+              <thead><tr><th>購買批次</th><th>日期</th><th>包裝</th><th>重量</th><th>金額</th><th>狀況</th></tr></thead>
               <tbody>
-                ${purchases.map((p) => `<tr><td>${escapeHtml(p.batch || '—')}</td><td>${escapeHtml(p.date || '—')}</td><td>${escapeHtml(p.pack || '—')}</td><td>${p.weight} ${escapeHtml(p.unit || 'g')}</td><td>${p.price ? 'HK$ ' + p.price : '—'}</td><td>${escapeHtml(p.status || '—')}</td><td>${escapeHtml(p.notes || p.shop || '—')}</td></tr>`).join('')}
+                ${purchases.map((p, idx) => {
+                  const gWeight = p.unit === '兩' ? p.weight * 37.5 : (p.unit === '餅' ? p.weight * 357 : p.weight);
+                  const unitPrice = p.unitPrice || (gWeight > 0 && p.price > 0 ? Number((p.price / gWeight).toFixed(2)) : 0);
+                  return `
+                    <tr class="accordion-row" data-purchase-idx="${idx}">
+                      <td>${escapeHtml(p.batch || '—')}</td>
+                      <td>${escapeHtml(p.date || '—')}</td>
+                      <td>${escapeHtml(p.pack || '—')}</td>
+                      <td>${p.weight} ${escapeHtml(p.unit || 'g')}</td>
+                      <td>${p.price ? 'HK$ ' + p.price : '—'}</td>
+                      <td>${escapeHtml(p.status || '—')}</td>
+                    </tr>
+                    <tr class="accordion-detail-row" data-purchase-detail="${idx}" hidden>
+                      <td colspan="6">
+                        <div class="accordion-detail-grid">
+                          <div><strong>購買批次完整名稱：</strong>${escapeHtml(p.batch || '—')}</div>
+                          <div><strong>購買日期：</strong>${escapeHtml(p.date || '—')}</div>
+                          <div><strong>購買店舖：</strong>${escapeHtml(p.shop || tea.shop || '—')}</div>
+                          <div><strong>包裝形式：</strong>${escapeHtml(p.pack || '—')}</div>
+                          <div><strong>進貨重量(g)：</strong>${p.weight} ${escapeHtml(p.unit || 'g')}</div>
+                          <div><strong>買入總價：</strong>${p.price ? 'HK$ ' + p.price : '—'}</div>
+                          <div><strong>換算單價：</strong>${unitPrice > 0 ? 'HK$ ' + unitPrice.toFixed(2) + ' /g' : '—'}</div>
+                          <div><strong>目前狀況：</strong>${escapeHtml(p.status || '—')}</div>
+                        </div>
+                        <div class="pre-wrap" style="margin-top:8px;font-size:0.82rem;color:#334155;"><strong>完整備註：</strong>${escapeHtml(p.notes || '（無備註）')}</div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -1956,19 +2114,115 @@
       </div>
 
       <div>
-        <h3 class="detail-section-title">沖泡日記時間軸（${diaries.length} 篇）</h3>
+        <h3 class="detail-section-title">沖泡日記時間軸（${diaries.length} 篇，點擊展開完整筆記）</h3>
         ${diaries.length === 0 ? '<p style="font-size:0.84rem;color:#94A3B8;margin:0;">尚未記錄沖泡日記。</p>' : `
           <div class="timeline-list">
-            ${diaries.map((d) => `
-              <div class="timeline-item">
-                <div class="timeline-date">${escapeHtml(d.date || '未記日期')} ${d.title ? '· ' + escapeHtml(d.title) : ''} · 消耗 ${d.dose || 5}g ${d.teaware ? '· ' + escapeHtml(d.teaware) : ''} ${d.selection ? '· ' + escapeHtml(d.selection) : ''} ${d.temp ? '· ' + escapeHtml(d.temp) : ''} ${d.time ? '· ' + escapeHtml(d.time) : ''}</div>
-                <div>${escapeHtml(d.notes || '（無文字筆記）')}</div>
-              </div>
-            `).join('')}
+            ${diaries.map((d, idx) => {
+              const teaware = d.teaware || d.temp || '';
+              const pack = d.selection || d.time || '';
+              return `
+                <div class="timeline-item accordion-diary-item" data-diary-idx="${idx}">
+                  <div class="timeline-date">${escapeHtml(d.date || '未記日期')} ${d.title ? '· ' + escapeHtml(d.title) : ''} · 消耗 ${d.dose || 5}g ${teaware ? '· ' + escapeHtml(teaware) : ''} ${pack ? '· ' + escapeHtml(pack) : ''}</div>
+                  <div class="pre-wrap" style="color:#475569;font-size:0.84rem;">${escapeHtml((d.notes || '（無文字筆記）').slice(0, 60))}${(d.notes || '').length > 60 ? '⋯' : ''}</div>
+                  <div class="accordion-diary-body" data-diary-detail="${idx}" hidden>
+                    <div class="accordion-detail-grid" style="margin-bottom:8px;">
+                      <div><strong>開喝標題：</strong>${escapeHtml(d.title || tea.name)}</div>
+                      <div><strong>沖泡日期：</strong>${escapeHtml(d.date || '未記日期')}</div>
+                      <div><strong>消耗茶量(g)：</strong>${d.dose || 5} g</div>
+                      <div><strong>使用茶具：</strong>${escapeHtml(teaware || '—')}</div>
+                      <div><strong>包裝形式：</strong>${escapeHtml(pack || '—')}</div>
+                    </div>
+                    <div class="pre-wrap" style="margin-bottom:8px;">${escapeHtml(d.notes || '（無文字筆記）')}</div>
+                    <button type="button" class="btn btn-ghost btn-edit-diary" data-edit-diary="${idx}" style="min-height:32px;padding:4px 10px;font-size:0.8rem;">編輯此篇筆記</button>
+                    <div class="diary-inline-edit" data-diary-edit-box="${idx}" hidden></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         `}
       </div>
     `;
+
+    el.detailModalBody.querySelectorAll('.accordion-row[data-purchase-idx]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const idx = row.getAttribute('data-purchase-idx');
+        const detailRow = el.detailModalBody.querySelector(`[data-purchase-detail="${idx}"]`);
+        if (detailRow) detailRow.hidden = !detailRow.hidden;
+      });
+    });
+
+    el.detailModalBody.querySelectorAll('.accordion-diary-item[data-diary-idx]').forEach((item) => {
+      item.addEventListener('click', (e) => {
+        if (e.target.closest('.diary-inline-edit') || e.target.closest('.btn-edit-diary')) return;
+        const idx = item.getAttribute('data-diary-idx');
+        const body = item.querySelector(`[data-diary-detail="${idx}"]`);
+        if (body) body.hidden = !body.hidden;
+      });
+    });
+
+    el.detailModalBody.querySelectorAll('.btn-edit-diary').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const dIdx = Number(btn.getAttribute('data-edit-diary'));
+        const d = tea.diaries[dIdx];
+        const box = el.detailModalBody.querySelector(`[data-diary-edit-box="${dIdx}"]`);
+        if (!d || !box) return;
+        box.hidden = false;
+        box.innerHTML = `
+          <div class="form-row">
+            <div class="form-group">
+              <label>沖泡日期</label>
+              <input type="date" class="edit-d-date" value="${escapeHtml(d.date || '')}" />
+            </div>
+            <div class="form-group">
+              <label>投茶量 (g)</label>
+              <input type="number" class="edit-d-dose" value="${d.dose || 5}" min="0" step="any" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>茶具</label>
+              <input type="text" class="edit-d-teaware" value="${escapeHtml(d.teaware || d.temp || '')}" />
+            </div>
+            <div class="form-group">
+              <label>包裝</label>
+              <input type="text" class="edit-d-selection" list="diary-pack-options" value="${escapeHtml(d.selection || d.time || '')}" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>口感筆記</label>
+            <textarea class="edit-d-notes" rows="3">${escapeHtml(d.notes || '')}</textarea>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-primary btn-save-d-edit" style="min-height:32px;padding:4px 12px;font-size:0.82rem;">儲存修改</button>
+            <button type="button" class="btn btn-ghost btn-cancel-d-edit" style="min-height:32px;padding:4px 12px;font-size:0.82rem;">取消</button>
+          </div>
+        `;
+        box.querySelector('.btn-cancel-d-edit').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          box.hidden = true;
+        });
+        box.querySelector('.btn-save-d-edit').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const tIdx = teas.findIndex((t) => t.id === tea.id);
+          if (tIdx === -1) return;
+          teas[tIdx].diaries[dIdx] = {
+            ...teas[tIdx].diaries[dIdx],
+            date: box.querySelector('.edit-d-date').value || d.date,
+            dose: Math.max(0, Number(box.querySelector('.edit-d-dose').value) || 0),
+            teaware: box.querySelector('.edit-d-teaware').value.trim(),
+            selection: box.querySelector('.edit-d-selection').value.trim(),
+            notes: box.querySelector('.edit-d-notes').value.trim()
+          };
+          teas[tIdx].updatedAt = Date.now();
+          saveToStorage();
+          renderAll();
+          openDetailModal(tea.id);
+          showToast('已更新沖泡筆記。');
+        });
+      });
+    });
 
     document.getElementById('detail-brew-btn').addEventListener('click', () => {
       quickBrew(tea.id);
@@ -1982,15 +2236,15 @@
       e.preventDefault();
       const date = document.getElementById('diary-date').value || new Date().toISOString().slice(0, 10);
       const dose = Math.max(0, Number(document.getElementById('diary-dose').value) || 0);
-      const temp = document.getElementById('diary-temp').value.trim();
-      const time = document.getElementById('diary-time').value.trim();
+      const teaware = document.getElementById('diary-teaware').value.trim();
+      const selection = document.getElementById('diary-selection').value.trim();
       const notes = document.getElementById('diary-notes').value.trim();
 
       const idx = teas.findIndex((t) => t.id === tea.id);
       if (idx === -1) return;
       const target = teas[idx];
       const nextWeight = target.unit === 'g' ? Math.max(0, Number((target.weight - dose).toFixed(2))) : target.weight;
-      target.diaries.unshift({ date, dose, temp, time, notes });
+      target.diaries.unshift({ date, dose, teaware, selection, notes });
       target.weight = nextWeight;
       target.updatedAt = Date.now();
 
@@ -2000,7 +2254,7 @@
       renderAll();
       triggerCatBrew(target.name);
       if (syncConfig.autoPush && syncConfig.gasUrl) {
-        pushBrewToNotion(target, { date, dose, temp, time, notes });
+        pushBrewToNotion(target, { date, dose, teaware, selection, notes });
       }
       openDetailModal(tea.id);
       showToast('已新增沖泡日記並更新庫存。');
@@ -2543,7 +2797,7 @@
   // =========================================================
   // 7. Notion API 雙向同步、批次前綴清洗、欄位對照與封面圖快取
   // =========================================================
-  const CODE_GS_TEMPLATE = "/**\n * 茶室藏珍｜Notion 三表雙向同步橋樑 (Google Apps Script)\n * 對應資料庫：茶品庫 (TEA_DB_ID)、購買記錄 (PURCHASE_DB_ID)、飲茶報告 (BREW_DB_ID)\n */\nconst CONFIG = {\n  NOTION_TOKEN: 'secret_請替換為您的Notion_Token',\n  TEA_DB_ID: '請替換為茶品庫_32位_Database_ID',\n  PURCHASE_DB_ID: '請替換為購買記錄_32位_Database_ID',\n  BREW_DB_ID: '請替換為飲茶報告_32位_Database_ID',\n  SYNC_PIN: '1234'\n};\n\nconst NOTION_VERSION = '2022-06-28';\n\nfunction getCleanConfig() {\n  return {\n    token: String(CONFIG.NOTION_TOKEN || '').trim(),\n    teaDbId: cleanDatabaseId(CONFIG.TEA_DB_ID),\n    purchaseDbId: cleanDatabaseId(CONFIG.PURCHASE_DB_ID),\n    brewDbId: cleanDatabaseId(CONFIG.BREW_DB_ID),\n    pin: String(CONFIG.SYNC_PIN || '').trim()\n  };\n}\n\nfunction cleanDatabaseId(raw) {\n  const s = String(raw || '').trim();\n  if (!s || s.indexOf('請替換') !== -1) return '';\n  const match = s.match(/([a-f0-9]{32})/i);\n  if (match) return match[1];\n  return s.replace(/-/g, '');\n}\n\nfunction doGet(e) {\n  try {\n    const cfg = getCleanConfig();\n    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';\n\n    if (!cfg.pin || pin !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，請確認與 Code.gs 中的 SYNC_PIN 一致。' });\n    }\n    if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入有效的 NOTION_TOKEN。' });\n    }\n    if (!cfg.teaDbId) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入茶品庫資料庫 ID (TEA_DB_ID)。' });\n    }\n\n    const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);\n    const purchases = cfg.purchaseDbId ? queryAllPages(cfg.purchaseDbId, cfg.token).map(formatGenericPage) : [];\n    const diaries = cfg.brewDbId ? queryAllPages(cfg.brewDbId, cfg.token).map(formatGenericPage) : [];\n\n    return jsonResponse({\n      ok: true,\n      syncedAt: new Date().toISOString(),\n      counts: {\n        masters: masters.length,\n        purchases: purchases.length,\n        diaries: diaries.length\n      },\n      masters: masters,\n      purchases: purchases,\n      diaries: diaries\n    });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction doPost(e) {\n  try {\n    const cfg = getCleanConfig();\n    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';\n    const body = JSON.parse(rawBody);\n\n    if (!cfg.pin || String(body.pin || '').trim() !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，無法回寫 Notion。' });\n    }\n    if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {\n      return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定 NOTION_TOKEN。' });\n    }\n\n    if (body.action === 'add_brew') {\n      if (!cfg.brewDbId) {\n        return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定飲茶報告資料庫 ID (BREW_DB_ID)。' });\n      }\n      const created = createBrewDiaryPage(cfg.brewDbId, cfg.token, body);\n      return jsonResponse({ ok: true, pageId: created.id });\n    }\n\n    return jsonResponse({ ok: false, error: '不支援的操作類型' });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction queryAllPages(databaseId, token) {\n  if (!databaseId) return [];\n  const results = [];\n  let hasMore = true;\n  let startCursor = null;\n\n  while (hasMore) {\n    const payload = { page_size: 100 };\n    if (startCursor) payload.start_cursor = startCursor;\n\n    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload, token);\n    if (Array.isArray(res.results)) {\n      Array.prototype.push.apply(results, res.results);\n    }\n    hasMore = Boolean(res.has_more);\n    startCursor = res.next_cursor || null;\n  }\n  return results;\n}\n\nfunction formatTeaMasterPage(page) {\n  const base = formatGenericPage(page);\n  base.coverUrl = extractCoverUrl(page);\n  return base;\n}\n\nfunction formatGenericPage(page) {\n  const props = {};\n  const relations = [];\n  const relationMap = {};\n  const rawProps = page.properties || {};\n\n  Object.keys(rawProps).forEach(function (key) {\n    const prop = rawProps[key];\n    props[key] = extractPropValue(prop);\n    if (prop && prop.type === 'relation' && Array.isArray(prop.relation)) {\n      const ids = [];\n      prop.relation.forEach(function (rel) {\n        if (rel && rel.id) {\n          ids.push(rel.id);\n          if (relations.indexOf(rel.id) === -1) relations.push(rel.id);\n        }\n      });\n      relationMap[key] = ids;\n    }\n  });\n\n  return {\n    id: page.id,\n    createdTime: page.created_time || '',\n    lastEditedTime: page.last_edited_time || '',\n    relations: relations,\n    relationMap: relationMap,\n    properties: props\n  };\n}\n\nfunction extractCoverUrl(page) {\n  if (page && page.cover) {\n    if (page.cover.type === 'external' && page.cover.external && page.cover.external.url) {\n      return page.cover.external.url;\n    }\n    if (page.cover.type === 'file' && page.cover.file && page.cover.file.url) {\n      return page.cover.file.url;\n    }\n  }\n  const rawProps = (page && page.properties) ? page.properties : {};\n  const keys = Object.keys(rawProps);\n  for (var i = 0; i < keys.length; i++) {\n    const prop = rawProps[keys[i]];\n    if (prop && prop.type === 'files' && Array.isArray(prop.files) && prop.files.length > 0) {\n      const f = prop.files[0];\n      if (f.type === 'external' && f.external && f.external.url) return f.external.url;\n      if (f.type === 'file' && f.file && f.file.url) return f.file.url;\n    }\n  }\n  return '';\n}\n\nfunction extractPropValue(prop) {\n  if (!prop || !prop.type) return '';\n  switch (prop.type) {\n    case 'title':\n      return (prop.title || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'rich_text':\n      return (prop.rich_text || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'select':\n      return prop.select ? prop.select.name : '';\n    case 'status':\n      return prop.status ? prop.status.name : '';\n    case 'multi_select':\n      return (prop.multi_select || []).map(function (s) { return s.name; }).join(', ');\n    case 'number':\n      return prop.number !== null && prop.number !== undefined ? prop.number : '';\n    case 'date':\n      return prop.date && prop.date.start ? prop.date.start : '';\n    case 'url':\n      return prop.url || '';\n    case 'checkbox':\n      return prop.checkbox ? 'true' : 'false';\n    case 'formula':\n      if (!prop.formula) return '';\n      return prop.formula[prop.formula.type] !== undefined ? prop.formula[prop.formula.type] : '';\n    case 'rollup':\n      if (!prop.rollup) return '';\n      if (prop.rollup.type === 'number') {\n        return prop.rollup.number !== null && prop.rollup.number !== undefined ? prop.rollup.number : '';\n      }\n      if (prop.rollup.type === 'array') {\n        return (prop.rollup.array || []).map(extractPropValue).join(', ');\n      }\n      return '';\n    default:\n      return '';\n  }\n}\n\nfunction createBrewDiaryPage(brewDbId, token, body) {\n  const db = notionFetch('/databases/' + brewDbId, 'get', null, token);\n  const schema = db.properties || {};\n  const properties = {};\n\n  Object.keys(schema).forEach(function (name) {\n    const def = schema[name];\n    const lower = name.toLowerCase();\n    if (def.type === 'title') {\n      properties[name] = { title: [{ text: { content: String(body.teaName || '茶室沖泡') } }] };\n    } else if (def.type === 'relation' && body.teaPageId && (/所泡茶品|茶品庫|茶葉|tea/.test(lower) || !properties[name])) {\n      properties[name] = { relation: [{ id: body.teaPageId }] };\n    } else if (def.type === 'date' && body.date) {\n      properties[name] = { date: { start: String(body.date).slice(0, 10) } };\n    } else if (def.type === 'number' && /消耗茶量|dose|weight|amount|克|份量|投茶/.test(lower)) {\n      properties[name] = { number: Number(body.dose) || 5 };\n    } else if (def.type === 'rich_text' && /note|comment|筆記|心得|備註/.test(lower)) {\n      properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App 快速泡茶紀錄') } }] };\n    }\n  });\n\n  return notionFetch('/pages', 'post', {\n    parent: { database_id: brewDbId },\n    properties: properties\n  }, token);\n}\n\nfunction notionFetch(path, method, payload, token) {\n  const options = {\n    method: method,\n    headers: {\n      'Authorization': 'Bearer ' + token,\n      'Notion-Version': NOTION_VERSION,\n      'Content-Type': 'application/json'\n    },\n    muteHttpExceptions: true\n  };\n  if (payload) options.payload = JSON.stringify(payload);\n\n  const response = UrlFetchApp.fetch('https://api.notion.com/v1' + path, options);\n  const code = response.getResponseCode();\n  const data = JSON.parse(response.getContentText() || '{}');\n\n  if (code === 401) throw new Error('Notion API 驗證失敗 (401)：請檢查 NOTION_TOKEN 是否正確。');\n  if (code === 404) throw new Error('找不到 Notion 資料庫 (404)：請確認 Database ID 正確，且已在該資料庫右上角「Connections」加入您的 Integration。');\n  if (code >= 400) throw new Error('Notion API 錯誤 (' + code + ')：' + (data.message || '未知錯誤'));\n  return data;\n}\n\nfunction jsonResponse(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
+  const CODE_GS_TEMPLATE = "/**\n * \u8336\u5ba4\u85cf\u73cd\uff5cNotion \u4e09\u8868\u96d9\u5411\u540c\u6b65\u6a4b\u6a11 (Google Apps Script)\n * \u5c0d\u61c9\u8cc7\u6599\u5eab\uff1a\u8336\u54c1\u5eab (TEA_DB_ID)\u3001\u8cfc\u8cb7\u8a18\u9304 (PURCHASE_DB_ID)\u3001\u98f2\u8336\u5831\u544a (BREW_DB_ID)\n */\nconst CONFIG = {\n  NOTION_TOKEN: 'secret_\u8acb\u66ff\u63db\u70ba\u60a8\u7684Notion_Token',\n  TEA_DB_ID: '\u8acb\u66ff\u63db\u70ba\u8336\u54c1\u5eab_32\u4f4d_Database_ID',\n  PURCHASE_DB_ID: '\u8acb\u66ff\u63db\u70ba\u8cfc\u8cb7\u8a18\u9304_32\u4f4d_Database_ID',\n  BREW_DB_ID: '\u8acb\u66ff\u63db\u70ba\u98f2\u8336\u5831\u544a_32\u4f4d_Database_ID',\n  SYNC_PIN: '1234'\n};\n\nconst NOTION_VERSION = '2022-06-28';\n\nfunction getCleanConfig() {\n  return {\n    token: String(CONFIG.NOTION_TOKEN || '').trim(),\n    teaDbId: cleanDatabaseId(CONFIG.TEA_DB_ID),\n    purchaseDbId: cleanDatabaseId(CONFIG.PURCHASE_DB_ID),\n    brewDbId: cleanDatabaseId(CONFIG.BREW_DB_ID),\n    pin: String(CONFIG.SYNC_PIN || '').trim()\n  };\n}\n\nfunction cleanDatabaseId(raw) {\n  const s = String(raw || '').trim();\n  if (!s || s.indexOf('\u8acb\u66ff\u63db') !== -1) return '';\n  const match = s.match(/([a-f0-9]{32})/i);\n  if (match) return match[1];\n  return s.replace(/-/g, '');\n}\n\nfunction doGet(e) {\n  try {\n    const cfg = getCleanConfig();\n    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';\n\n    if (!cfg.pin || pin !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '\u5b89\u5168\u9a57\u8b49\u78bc (PIN) \u932f\u8aa4\uff0c\u8acb\u78ba\u8a8d\u8207 Code.gs \u4e2d\u7684 SYNC_PIN \u4e00\u81f4\u3002' });\n    }\n    if (!cfg.token || cfg.token.indexOf('\u8acb\u66ff\u63db') !== -1) {\n      return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u586b\u5165\u6709\u6548\u7684 NOTION_TOKEN\u3002' });\n    }\n    if (!cfg.teaDbId) {\n      return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u586b\u5165\u8336\u54c1\u5eab\u8cc7\u6599\u5eab ID (TEA_DB_ID)\u3002' });\n    }\n\n    const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);\n    const purchases = cfg.purchaseDbId ? queryAllPages(cfg.purchaseDbId, cfg.token).map(formatGenericPage) : [];\n    const diaries = cfg.brewDbId ? queryAllPages(cfg.brewDbId, cfg.token).map(formatGenericPage) : [];\n\n    return jsonResponse({\n      ok: true,\n      syncedAt: new Date().toISOString(),\n      counts: {\n        masters: masters.length,\n        purchases: purchases.length,\n        diaries: diaries.length\n      },\n      masters: masters,\n      purchases: purchases,\n      diaries: diaries\n    });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction doPost(e) {\n  try {\n    const cfg = getCleanConfig();\n    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';\n    const body = JSON.parse(rawBody);\n\n    if (!cfg.pin || String(body.pin || '').trim() !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '\u5b89\u5168\u9a57\u8b49\u78bc (PIN) \u932f\u8aa4\uff0c\u7121\u6cd5\u56de\u5beb Notion\u3002' });\n    }\n    if (!cfg.token || cfg.token.indexOf('\u8acb\u66ff\u63db') !== -1) {\n      return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u8a2d\u5b9a NOTION_TOKEN\u3002' });\n    }\n\n    if (body.action === 'add_brew') {\n      if (!cfg.brewDbId) {\n        return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u8a2d\u5b9a\u98f2\u8336\u5831\u544a\u8cc7\u6599\u5eab ID (BREW_DB_ID)\u3002' });\n      }\n      const created = createBrewDiaryPage(cfg.brewDbId, cfg.token, body);\n      return jsonResponse({ ok: true, pageId: created.id });\n    }\n\n    return jsonResponse({ ok: false, error: '\u4e0d\u652f\u63f4\u7684\u64cd\u4f5c\u985e\u578b' });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction queryAllPages(databaseId, token) {\n  if (!databaseId) return [];\n  const results = [];\n  let hasMore = true;\n  let startCursor = null;\n\n  while (hasMore) {\n    const payload = { page_size: 100 };\n    if (startCursor) payload.start_cursor = startCursor;\n\n    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload, token);\n    if (Array.isArray(res.results)) {\n      Array.prototype.push.apply(results, res.results);\n    }\n    hasMore = Boolean(res.has_more);\n    startCursor = res.next_cursor || null;\n  }\n  return results;\n}\n\nfunction formatTeaMasterPage(page) {\n  const base = formatGenericPage(page);\n  base.coverUrl = extractCoverUrl(page);\n  return base;\n}\n\nfunction formatGenericPage(page) {\n  const props = {};\n  const relations = [];\n  const relationMap = {};\n  const rawProps = page.properties || {};\n\n  Object.keys(rawProps).forEach(function (key) {\n    const prop = rawProps[key];\n    props[key] = extractPropValue(prop);\n    if (prop && prop.type === 'relation' && Array.isArray(prop.relation)) {\n      const ids = [];\n      prop.relation.forEach(function (rel) {\n        if (rel && rel.id) {\n          ids.push(rel.id);\n          if (relations.indexOf(rel.id) === -1) relations.push(rel.id);\n        }\n      });\n      relationMap[key] = ids;\n    }\n  });\n\n  return {\n    id: page.id,\n    createdTime: page.created_time || '',\n    lastEditedTime: page.last_edited_time || '',\n    relations: relations,\n    relationMap: relationMap,\n    properties: props\n  };\n}\n\nfunction extractCoverUrl(page) {\n  if (page && page.cover) {\n    if (page.cover.type === 'external' && page.cover.external && page.cover.external.url) {\n      return page.cover.external.url;\n    }\n    if (page.cover.type === 'file' && page.cover.file && page.cover.file.url) {\n      return page.cover.file.url;\n    }\n  }\n  const rawProps = (page && page.properties) ? page.properties : {};\n  const keys = Object.keys(rawProps);\n  for (var i = 0; i < keys.length; i++) {\n    const prop = rawProps[keys[i]];\n    if (prop && prop.type === 'files' && Array.isArray(prop.files) && prop.files.length > 0) {\n      const f = prop.files[0];\n      if (f.type === 'external' && f.external && f.external.url) return f.external.url;\n      if (f.type === 'file' && f.file && f.file.url) return f.file.url;\n    }\n  }\n  return '';\n}\n\nfunction extractPropValue(prop) {\n  if (!prop || !prop.type) return '';\n  switch (prop.type) {\n    case 'title':\n      return (prop.title || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'rich_text':\n      return (prop.rich_text || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'select':\n      return prop.select ? prop.select.name : '';\n    case 'status':\n      return prop.status ? prop.status.name : '';\n    case 'multi_select':\n      return (prop.multi_select || []).map(function (s) { return s.name; }).join(', ');\n    case 'number':\n      return prop.number !== null && prop.number !== undefined ? prop.number : '';\n    case 'date':\n      return prop.date && prop.date.start ? prop.date.start : '';\n    case 'url':\n      return prop.url || '';\n    case 'checkbox':\n      return prop.checkbox ? 'true' : 'false';\n    case 'formula':\n      if (!prop.formula) return '';\n      return prop.formula[prop.formula.type] !== undefined ? prop.formula[prop.formula.type] : '';\n    case 'rollup':\n      if (!prop.rollup) return '';\n      if (prop.rollup.type === 'number') {\n        return prop.rollup.number !== null && prop.rollup.number !== undefined ? prop.rollup.number : '';\n      }\n      if (prop.rollup.type === 'array') {\n        return (prop.rollup.array || []).map(extractPropValue).join(', ');\n      }\n      return '';\n    default:\n      return '';\n  }\n}\n\nfunction createBrewDiaryPage(brewDbId, token, body) {\n  const db = notionFetch('/databases/' + brewDbId, 'get', null, token);\n  const schema = db.properties || {};\n  const properties = {};\n\n  Object.keys(schema).forEach(function (name) {\n    const def = schema[name];\n    const lower = name.toLowerCase();\n    if (def.type === 'title') {\n      properties[name] = { title: [{ text: { content: String(body.teaName || '\u8336\u5ba4\u6c96\u6ce1') } }] };\n    } else if (def.type === 'relation' && body.teaPageId && (/\u6240\u6ce1\u8336\u54c1|\u8336\u54c1\u5eab|\u8336\u8449|tea/.test(lower) || !properties[name])) {\n      properties[name] = { relation: [{ id: body.teaPageId }] };\n    } else if (def.type === 'date' && body.date) {\n      properties[name] = { date: { start: String(body.date).slice(0, 10) } };\n    } else if (def.type === 'number' && /\u6d88\u8017\u8336\u91cf|dose|weight|amount|\u514b|\u4efd\u91cf|\u6295\u8336/.test(lower)) {\n      properties[name] = { number: Number(body.dose) || 5 };\n    } else if (/\u8336\u5177|teaware/.test(lower) && body.teaware) {\n      if (def.type === 'select') properties[name] = { select: { name: String(body.teaware) } };\n      else if (def.type === 'rich_text') properties[name] = { rich_text: [{ text: { content: String(body.teaware) } }] };\n    } else if (/\u9078\u53d6|\u5305\u88dd|selection|pack/.test(lower) && body.selection) {\n      if (def.type === 'select') properties[name] = { select: { name: String(body.selection) } };\n      else if (def.type === 'multi_select') properties[name] = { multi_select: [{ name: String(body.selection) }] };\n      else if (def.type === 'rich_text') properties[name] = { rich_text: [{ text: { content: String(body.selection) } }] };\n    } else if (def.type === 'rich_text' && /note|comment|\u7b46\u8a18|\u5fc3\u5f97|\u5099\u8a3b/.test(lower)) {\n      properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App \u5feb\u901f\u6ce1\u8336\u7d00\u9304') } }] };\n    }\n  });\n\n  return notionFetch('/pages', 'post', {\n    parent: { database_id: brewDbId },\n    properties: properties\n  }, token);\n}\n\nfunction notionFetch(path, method, payload, token) {\n  const options = {\n    method: method,\n    headers: {\n      'Authorization': 'Bearer ' + token,\n      'Notion-Version': NOTION_VERSION,\n      'Content-Type': 'application/json'\n    },\n    muteHttpExceptions: true\n  };\n  if (payload) options.payload = JSON.stringify(payload);\n\n  const response = UrlFetchApp.fetch('https://api.notion.com/v1' + path, options);\n  const code = response.getResponseCode();\n  const data = JSON.parse(response.getContentText() || '{}');\n\n  if (code === 401) throw new Error('Notion API \u9a57\u8b49\u5931\u6557 (401)\uff1a\u8acb\u6aa2\u67e5 NOTION_TOKEN \u662f\u5426\u6b63\u78ba\u3002');\n  if (code === 404) throw new Error('\u627e\u4e0d\u5230 Notion \u8cc7\u6599\u5eab (404)\uff1a\u8acb\u78ba\u8a8d Database ID \u6b63\u78ba\uff0c\u4e14\u5df2\u5728\u8a72\u8cc7\u6599\u5eab\u53f3\u4e0a\u89d2\u300cConnections\u300d\u52a0\u5165\u60a8\u7684 Integration\u3002');\n  if (code >= 400) throw new Error('Notion API \u932f\u8aa4 (' + code + ')\uff1a' + (data.message || '\u672a\u77e5\u932f\u8aa4'));\n  return data;\n}\n\nfunction jsonResponse(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
 
   // 自動剝離購買批次前綴（如 "1 黃崗天成牡丹王"、"1 (1) 黃崗天成牡丹王"、"1 (2) 2022 荒野牡丹"）
   function cleanBatchPrefix(raw) {
@@ -2743,8 +2997,12 @@
 
         const totalInRaw = getMappedProp(m.properties, 'totalIn');
         const totalOutRaw = getMappedProp(m.properties, 'totalOut');
+        const avgPriceRaw = getMappedProp(m.properties, 'avgPrice');
         const hasRollup = totalInRaw !== '' || totalOutRaw !== '';
-        const rollupWeight = hasRollup ? Math.max(0, Number(((Number(totalInRaw) || 0) - (Number(totalOutRaw) || 0)).toFixed(2))) : 0;
+        const totalInNum = totalInRaw !== '' ? Math.max(0, Number(totalInRaw) || 0) : 0;
+        const totalOutNum = totalOutRaw !== '' ? Math.max(0, Number(totalOutRaw) || 0) : 0;
+        const avgPriceNum = avgPriceRaw !== '' ? Math.max(0, Number(avgPriceRaw) || 0) : 0;
+        const rollupWeight = hasRollup ? Math.max(0, Number((totalInNum - totalOutNum).toFixed(2))) : 0;
 
         const tea = normalizeTeaRecord({
           id: prev ? prev.id : generateId(),
@@ -2756,6 +3014,9 @@
           shop: shop || (prev ? prev.shop : ''),
           handy,
           weight: hasRollup ? rollupWeight : 0,
+          totalIn: totalInNum,
+          totalOut: totalOutNum,
+          avgPrice: avgPriceNum,
           unit: 'g',
           notes: notes || (prev ? prev.notes : ''),
           coverUrl: m.coverUrl || (prev ? prev.coverUrl : ''),
@@ -2787,7 +3048,12 @@
         const date = parseDateString(rawDate);
         const shop = getMappedProp(p.properties, 'shop') || target.shop;
 
-        target.purchases.push({ batch, date, pack, weight, unit, price, status, shop, notes });
+        const gWeight = unit === '兩' ? weight * 37.5 : (unit === '餅' ? weight * 357 : weight);
+        const unitPrice = gWeight > 0 && price > 0 ? Number((price / gWeight).toFixed(2)) : 0;
+        target.purchases.push({ batch, date, pack, weight, unit, price, unitPrice, status, shop, notes });
+        if (!rollupRemainMap.get(target.id)) {
+          target.totalIn = Number(((Number(target.totalIn) || 0) + gWeight).toFixed(2));
+        }
         target.price = Number(((Number(target.price) || 0) + price).toFixed(2));
         if (date && (!target.purchaseDate || date > target.purchaseDate)) target.purchaseDate = date;
         if (shop && !target.shop) target.shop = shop;
@@ -2843,6 +3109,12 @@
 
       nextTeas.forEach((t) => {
         t.diaries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        if (!t.totalIn && t.purchases.length > 0) {
+          t.totalIn = Number(t.purchases.reduce((sum, p) => sum + (p.unit === '兩' ? p.weight * 37.5 : (p.unit === '餅' ? p.weight * 357 : p.weight)), 0).toFixed(2));
+        }
+        if (!t.avgPrice && t.totalIn > 0 && t.price > 0) {
+          t.avgPrice = Number((t.price / t.totalIn).toFixed(2));
+        }
       });
 
       if (nextTeas.length > 0) {
@@ -2883,8 +3155,8 @@
           teaName: tea.name,
           date: diary.date || new Date().toISOString().slice(0, 10),
           dose: diary.dose || 5,
-          temp: diary.temp || '',
-          time: diary.time || '',
+          teaware: diary.teaware || diary.temp || '',
+          selection: diary.selection || diary.time || '',
           notes: diary.notes || 'App 快速泡茶紀錄'
         })
       });

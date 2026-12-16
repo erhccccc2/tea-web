@@ -164,7 +164,7 @@
     </section>
 
     <!-- 月度飲茶報告卡片 -->
-    <section class="report-card" aria-label="月度飲茶報告">
+    <section class="report-card" id="report-card" aria-label="月度飲茶報告">
       <div class="report-header">
         <div class="report-title-group">
           <h2>飲茶報告</h2>
@@ -178,6 +178,15 @@
       </div>
 
       <div class="bar-chart" id="monthly-bar-chart" role="img" aria-label="1至12月沖泡次數柱狀圖"></div>
+
+      <div class="report-drilldown" id="report-drilldown" hidden>
+        <div class="report-drilldown-header">
+          <span class="report-drilldown-title" id="report-drilldown-title">飲茶明細</span>
+          <button type="button" class="icon-btn" id="btn-close-drilldown" aria-label="收合飲茶明細">✕</button>
+        </div>
+        <div class="report-month-pills" id="report-month-pills"></div>
+        <div class="report-drilldown-list" id="report-drilldown-list"></div>
+      </div>
     </section>
 
     <!-- 底部四格核心數據卡 -->

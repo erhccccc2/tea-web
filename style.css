@@ -665,8 +665,8 @@ h1, h2, h3 {
 
 .tea-meta-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 10px;
   padding: 10px 0;
   border-top: 1px dashed var(--border-light);
   border-bottom: 1px dashed var(--border-light);
@@ -1744,4 +1744,189 @@ h1, h2, h3 {
   background-color: #FDF2F0;
   border-color: #C55A44;
   color: #9B3623;
+}
+
+/* v26：報告互動明細、手風琴展開與 3x2 卡片細節 */
+.report-card {
+  cursor: pointer;
+}
+.bar-col {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px 0;
+  transition: background-color 0.2s ease;
+}
+.bar-col:hover,
+.bar-col.is-active {
+  background-color: rgba(92, 122, 103, 0.1);
+}
+.bar-col.is-active .bar-label {
+  color: var(--accent-primary, #5C7A67);
+  font-weight: 700;
+}
+.report-drilldown {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-light);
+  cursor: default;
+}
+.report-drilldown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.report-drilldown-title {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-ink);
+}
+.report-month-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.report-month-pill {
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.report-month-pill.is-active {
+  background: var(--accent-primary, #5C7A67);
+  color: #fff;
+  border-color: var(--accent-primary, #5C7A67);
+}
+.report-drilldown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.report-brew-card {
+  background: var(--bg-subtle, #F8FAFC);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.report-brew-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.report-brew-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.report-brew-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.report-brew-title-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text-ink);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(92, 122, 103, 0.35);
+  text-underline-offset: 3px;
+}
+.report-brew-title-btn:hover {
+  color: var(--accent-primary, #5C7A67);
+}
+.report-brew-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.cat-dot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--border-light);
+  font-size: 0.74rem;
+  color: var(--text-ink);
+}
+.cat-dot-badge i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.pre-wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.55;
+}
+.accordion-row {
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+.accordion-row:hover {
+  background-color: rgba(92, 122, 103, 0.06);
+}
+.accordion-detail-row td {
+  background: #F8FAFC;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+.accordion-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 0.82rem;
+}
+.accordion-diary-item {
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.accordion-diary-item:hover {
+  border-color: var(--accent-primary, #5C7A67);
+}
+.accordion-diary-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-light);
+  font-size: 0.84rem;
+  color: var(--text-ink);
+}
+.diary-inline-edit {
+  margin-top: 10px;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }

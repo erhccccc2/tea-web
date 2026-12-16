@@ -13,7 +13,7 @@ tea-inventory-pwa/
 ├── app.js              # 水彩茶室、天氣穿搭、Notion API 雙向同步、模糊歸類與封面壓縮快取
 ├── Code.gs             # Google Apps Script 橋樑腳本（支援分頁、封面讀取與泡茶回寫）
 ├── manifest.json       # PWA 安裝設定檔
-├── service-worker.js   # 離線快取 Service Worker（目前版本：tea-inventory-v22）
+├── service-worker.js   # 離線快取 Service Worker（目前版本：tea-inventory-v26）
 ├── icon.svg            # 向量應用程式圖示
 ├── assets/             # 自訂水彩圖檔放置區
 │   └── README.txt      # 預設圖檔命名對照說明
@@ -307,6 +307,13 @@ function createBrewDiaryPage(brewDbId, token, body) {
       properties[name] = { date: { start: String(body.date).slice(0, 10) } };
     } else if (def.type === 'number' && /消耗茶量|dose|weight|amount|克|份量|投茶/.test(lower)) {
       properties[name] = { number: Number(body.dose) || 5 };
+    } else if (/茶具|teaware/.test(lower) && body.teaware) {
+      if (def.type === 'select') properties[name] = { select: { name: String(body.teaware) } };
+      else if (def.type === 'rich_text') properties[name] = { rich_text: [{ text: { content: String(body.teaware) } }] };
+    } else if (/選取|包裝|selection|pack/.test(lower) && body.selection) {
+      if (def.type === 'select') properties[name] = { select: { name: String(body.selection) } };
+      else if (def.type === 'multi_select') properties[name] = { multi_select: [{ name: String(body.selection) }] };
+      else if (def.type === 'rich_text') properties[name] = { rich_text: [{ text: { content: String(body.selection) } }] };
     } else if (def.type === 'rich_text' && /note|comment|筆記|心得|備註/.test(lower)) {
       properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App 快速泡茶紀錄') } }] };
     }
