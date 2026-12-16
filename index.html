@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#7C9070" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="茶室藏珍" />
+  <meta name="description" content="現代清新水彩插畫風格的個人茶葉庫存管理單頁式 PWA，支援 Notion 三表關聯匯入、天氣換裝與離線使用。" />
+  <title>茶室藏珍｜個人茶葉庫存管理</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部導航列 -->
+    <header class="top-nav">
+      <button type="button" class="nav-circle-btn" id="btn-open-menu" aria-label="開啟選單與設定">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <line x1="5" y1="8" x2="19" y2="8" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <line x1="5" y1="16" x2="19" y2="16" />
+        </svg>
+      </button>
+
+      <div class="nav-avatar-wrap" title="茶室藏珍・個人茶葉庫存">
+        <div class="nav-avatar" id="nav-avatar">
+          <img src="assets/cat_default.png" alt="茶貓頭像" class="nav-avatar-img" id="nav-avatar-img" />
+          <svg viewBox="0 0 80 80" fill="none" class="nav-avatar-fallback" id="nav-avatar-fallback" hidden>
+            <circle cx="40" cy="40" r="39" fill="#EEF3F8" stroke="#CBD5E1" stroke-width="1.6"/>
+            <path d="M22 30 L18 14 L32 23 Z" fill="#8D8B86" stroke="#2C302E" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M58 30 L62 14 L48 23 Z" fill="#8D8B86" stroke="#2C302E" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M21 26 L20 18 L28 23 Z" fill="#D9B8B0"/>
+            <path d="M59 26 L60 18 L52 23 Z" fill="#D9B8B0"/>
+            <path d="M18 72 C20 56, 30 50, 40 50 C50 50, 60 56, 62 72 Z" fill="#3B4D46"/>
+            <path d="M33 51 L40 61 L47 51" fill="#FFFFFF" stroke="#2C302E" stroke-width="1.3" stroke-linejoin="round"/>
+            <ellipse cx="40" cy="37" rx="19" ry="16" fill="#A6A39D" stroke="#2C302E" stroke-width="1.6"/>
+            <ellipse cx="40" cy="42" rx="11" ry="9" fill="#F8FAFC"/>
+            <path d="M36 23 L37 28 M40 22 L40 29 M44 23 L43 28" stroke="#55534E" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="32" cy="36" r="5.5" fill="rgba(255,255,255,0.45)" stroke="#2C302E" stroke-width="1.4"/>
+            <circle cx="48" cy="36" r="5.5" fill="rgba(255,255,255,0.45)" stroke="#2C302E" stroke-width="1.4"/>
+            <line x1="37.5" y1="36" x2="42.5" y2="36" stroke="#2C302E" stroke-width="1.4"/>
+            <circle cx="32.5" cy="36" r="1.8" fill="#2C302E"/>
+            <circle cx="47.5" cy="36" r="1.8" fill="#2C302E"/>
+            <path d="M38.5 41 L41.5 41 L40 43 Z" fill="#C78C82"/>
+            <path d="M37 45 Q40 47.5 40 43 Q40 47.5 43 45" stroke="#2C302E" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <button type="button" class="nav-circle-btn" id="btn-add-tea" aria-label="新增茶葉">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- 隱藏檔案輸入框 -->
+    <input type="file" id="json-file-input" accept=".json,application/json" hidden />
+    <input type="file" id="custom-bg-input" accept="image/*" hidden />
+    <input type="file" id="custom-cat-input" accept="image/*" hidden />
+
+    <!-- 核心手繪水彩級動態茶室視窗 -->
+    <section class="scene-card" aria-label="動態水彩茶室">
+      <div class="scene-canvas-wrap">
+        <!-- 縮放舞台：包含 Canvas 背景、透明家具互動熱區與 CSS 驅動的貓咪立繪層 -->
+        <div class="scene-stage" id="scene-stage">
+          <canvas id="tearoom-canvas"></canvas>
+
+          <!-- 夜晚暖黃色光暈濾鏡 (mix-blend-mode: soft-light) -->
+          <div class="night-warm-overlay" id="night-warm-overlay" hidden></div>
+
+          <!-- 透明家具點擊熱區 (Hotspots) -->
+          <button type="button" class="scene-hotspot" id="hotspot-cabinet" aria-label="左側茶葉櫃：抽取今日茶籤" title="點擊茶葉櫃抽取今日茶籤"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-window" aria-label="後方窗台：呼叫貓咪賞景" title="點擊窗台呼叫貓咪賞景"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-table" aria-label="中央茶桌：呼叫貓咪泡茶" title="點擊茶桌呼叫貓咪泡茶"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-chair" aria-label="右側藤編吊椅：呼叫貓咪休息" title="點擊吊椅呼叫貓咪搖晃休息"></button>
+
+          <!-- 茶貓角色層（4 大互動座標 + CSS transition + scale 景深 + 家具專屬動畫） -->
+          <div class="cat-actor" id="cat-actor" role="button" tabindex="0" aria-label="點擊茶貓開啟今天喝什麼茶" style="left: 42%; top: 82%; --cat-scale: 1;">
+            <div class="cat-mini-bubble" id="cat-mini-bubble" hidden></div>
+            <div class="cat-ground-shadow"></div>
+            <div class="cat-sprite-inner" id="cat-sprite-inner">
+              <img id="cat-img" class="cat-img" alt="茶室貓咪" hidden />
+              <canvas id="cat-fallback-canvas" class="cat-fallback-canvas" width="140" height="160"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 左上角實時天氣與穿搭狀態膠囊 -->
+        <button type="button" class="scene-status-pill" id="btn-scene-env" title="點擊展開模擬天氣與換裝預覽面板">
+          <span class="env-dot" id="env-status-dot"></span>
+          <span id="env-status-text">載入天色與天氣中⋯</span>
+        </button>
+
+        <!-- 右上角「－ / ＋」控制鈕（縮放視角） -->
+        <div class="scene-zoom-controls">
+          <button type="button" class="scene-ctrl-btn" id="btn-scene-zoom-out" title="全景視角" aria-label="全景視角">−</button>
+          <button type="button" class="scene-ctrl-btn" id="btn-scene-zoom-in" title="茶桌特寫" aria-label="茶桌特寫">＋</button>
+        </div>
+
+        <!-- 貓咪互動小氣泡 -->
+        <button type="button" class="cat-bubble-btn" id="btn-cat-bubble">
+          <span id="cat-bubble-text">今天喝什麼茶？</span>
+        </button>
+      </div>
+
+      <!-- 模擬氣溫、天氣與時間預覽控制面板 -->
+      <div class="env-drawer" id="env-drawer" hidden>
+        <div class="env-drawer-row">
+          <span class="env-drawer-label">時段天色</span>
+          <div class="env-pill-group" id="time-mode-group">
+            <button type="button" class="env-chip active" data-time="auto">實時</button>
+            <button type="button" class="env-chip" data-time="dawn">日出清晨</button>
+            <button type="button" class="env-chip" data-time="noon">正午 (日間)</button>
+            <button type="button" class="env-chip" data-time="dusk">黃昏日落</button>
+            <button type="button" class="env-chip" data-time="night">夜晚 (睡衣)</button>
+          </div>
+        </div>
+        <div class="env-drawer-row">
+          <span class="env-drawer-label">窗外天氣</span>
+          <div class="env-pill-group" id="weather-mode-group">
+            <button type="button" class="env-chip active" data-weather="auto">實時</button>
+            <button type="button" class="env-chip" data-weather="clear">晴天光斑</button>
+            <button type="button" class="env-chip" data-weather="cloudy">陰天流雲</button>
+            <button type="button" class="env-chip" data-weather="rain">細雨雨滴</button>
+          </div>
+        </div>
+        <div class="env-drawer-row">
+          <span class="env-drawer-label">模擬氣溫</span>
+          <div class="env-pill-group" id="temp-mode-group">
+            <button type="button" class="env-chip active" data-temp="auto">實時</button>
+            <button type="button" class="env-chip" data-temp="8">≤10°C (冬裝)</button>
+            <button type="button" class="env-chip" data-temp="16">11–20°C (日常/探長/學院)</button>
+            <button type="button" class="env-chip" data-temp="25">21–30°C (禪師/睡衣)</button>
+            <button type="button" class="env-chip" data-temp="32">&gt;30°C (大葵扇/夏睡衣)</button>
+          </div>
+        </div>
+        <div class="env-drawer-row">
+          <span class="env-drawer-label">造型預覽</span>
+          <div class="env-pill-group" id="theme-mode-group">
+            <button type="button" class="env-chip active" data-theme="auto">依氣溫自動</button>
+            <button type="button" class="env-chip" data-theme="default">預設外套</button>
+            <button type="button" class="env-chip" data-theme="sherlock">福爾摩斯</button>
+            <button type="button" class="env-chip" data-theme="wizard">學院袍</button>
+            <button type="button" class="env-chip" data-theme="zen">禪師</button>
+            <button type="button" class="env-chip" data-theme="winter">冬裝冷帽</button>
+            <button type="button" class="env-chip" data-theme="summer">大葵扇</button>
+            <button type="button" class="env-chip" data-theme="pajama">毛絨睡衣</button>
+            <button type="button" class="env-chip" data-theme="pajama_summer">純棉睡衣</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 茶類膠囊標籤列（兩行置中排列） -->
+    <section class="category-pills-section" aria-label="茶類分類篩選">
+      <div class="category-pills" id="category-pills"></div>
+    </section>
+
+    <!-- 月度飲茶報告卡片 -->
+    <section class="report-card" aria-label="月度飲茶報告">
+      <div class="report-header">
+        <div class="report-title-group">
+          <h2>飲茶報告</h2>
+          <p class="report-summary" id="report-summary">年度共沖泡 0 次 · 本月 0 次</p>
+        </div>
+        <div class="report-year-switcher">
+          <button type="button" class="year-nav-btn" id="btn-year-prev" aria-label="上一年">‹</button>
+          <span class="report-year" id="report-year-label">2026 年</span>
+          <button type="button" class="year-nav-btn" id="btn-year-next" aria-label="下一年">›</button>
+        </div>
+      </div>
+
+      <div class="bar-chart" id="monthly-bar-chart" role="img" aria-label="1至12月沖泡次數柱狀圖"></div>
+    </section>
+
+    <!-- 底部四格核心數據卡 -->
+    <section class="four-stats-grid" aria-label="庫存核心數據">
+      <button type="button" class="mini-stat-card is-active" data-stat-filter="instock">
+        <span class="mini-stat-value" id="stat-instock-count">0</span>
+        <span class="mini-stat-label">在庫茶品</span>
+      </button>
+
+      <button type="button" class="mini-stat-card" data-stat-filter="all">
+        <span class="mini-stat-value" id="stat-total-grams">0<small>g</small></span>
+        <span class="mini-stat-label">總剩餘克數</span>
+      </button>
+
+      <button type="button" class="mini-stat-card" data-stat-filter="value">
+        <span class="mini-stat-value" id="stat-total-value"><small>HK$</small>0</span>
+        <span class="mini-stat-label">庫存總價值</span>
+      </button>
+
+      <button type="button" class="mini-stat-card" data-stat-filter="depleted">
+        <span class="mini-stat-value" id="stat-depleted-count">0</span>
+        <span class="mini-stat-label">已飲完空罐</span>
+      </button>
+    </section>
+
+    <!-- 搜尋與排序列 -->
+    <section class="toolbar" aria-label="搜尋與篩選">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="search"
+          id="search-input"
+          placeholder="搜尋茶名、品種、購買店舖或備註⋯⋯"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="filter-controls">
+        <div class="select-wrap">
+          <label for="filter-year" class="sr-only">依年份篩選</label>
+          <select id="filter-year">
+            <option value="">全部年份</option>
+          </select>
+        </div>
+
+        <div class="select-wrap">
+          <label for="sort-by" class="sr-only">排序方式</label>
+          <select id="sort-by">
+            <option value="updated-desc">最近更新</option>
+            <option value="date-desc">購買時間（新至舊）</option>
+            <option value="year-desc">年份（新至舊）</option>
+            <option value="weight-asc">剩餘份量（少至多）</option>
+            <option value="price-desc">價錢（高至低）</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 茶葉列表 -->
+    <main id="tea-list-section">
+      <div class="tea-grid" id="tea-grid"></div>
+
+      <div class="empty-state" id="empty-state" hidden>
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 28h26v10a13 13 0 0 1-26 0V28Z" />
+            <path d="M42 31h4a5 5 0 0 1 0 10h-4" />
+            <path d="M12 51h34" />
+            <path d="M24 19c0-3 2.5-4 2.5-7" />
+            <path d="M32 19c0-3 2.5-4 2.5-7" />
+          </svg>
+        </div>
+        <h3 id="empty-title">茶架尚空，靜候佳茗</h3>
+        <p id="empty-desc">點擊右上角「＋」新增茶葉，或從左上選單開啟 Notion 3 表匯入精靈。</p>
+        <div class="empty-actions" id="empty-actions">
+          <button type="button" class="btn btn-primary" id="btn-empty-add">新增第一款茶葉</button>
+          <button type="button" class="btn btn-ghost" id="btn-empty-demo">載入示範茶品</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p>資料自動儲存於本機瀏覽器（LocalStorage），建議定期透過左側選單匯出 JSON 備份。</p>
+    </footer>
+  </div>
+
+  <!-- 左側選單抽屜 -->
+  <div class="drawer-backdrop" id="menu-drawer" hidden>
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="功能選單">
+      <div class="drawer-header">
+        <h2>茶室選單</h2>
+        <button type="button" class="icon-btn" id="btn-close-menu" aria-label="關閉選單">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="drawer-section">
+          <div class="drawer-section-title">Notion 資料匯入</div>
+          <button type="button" class="drawer-action-btn" id="menu-notion-wizard">Notion 3表匯入精靈</button>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-section-title">匯出 / 匯入 JSON 備份</div>
+          <button type="button" class="drawer-action-btn" id="menu-export-json">匯出完整 JSON 備份</button>
+          <button type="button" class="drawer-action-btn" id="menu-import-json">匯入 JSON 還原資料</button>
+          <button type="button" class="drawer-action-btn" id="menu-load-demo">載入示範茶品</button>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-section-title">上傳自訂背景與貓咪立繪</div>
+          <button type="button" class="drawer-action-btn" id="menu-upload-bg">一鍵上傳自訂茶室背景圖</button>
+          <div class="drawer-upload-row">
+            <select id="upload-cat-slot" class="drawer-select" aria-label="選擇要替換的貓咪造型">
+              <option value="default">預設外套 (cat_default)</option>
+              <option value="sherlock">福爾摩斯 (cat_sherlock)</option>
+              <option value="wizard">學院袍 (cat_wizard)</option>
+              <option value="zen">禪師 (cat_zen)</option>
+              <option value="winter">冬裝冷帽 (cat_winter)</option>
+              <option value="summer">大葵扇 (cat_summer)</option>
+              <option value="pajama">毛絨睡衣 (cat_pajama)</option>
+              <option value="pajama_summer">純棉睡衣 (cat_pajama_summer)</option>
+            </select>
+            <button type="button" class="drawer-action-btn" id="menu-upload-cat">上傳此造型透明 PNG 立繪</button>
+          </div>
+          <button type="button" class="drawer-action-btn" id="menu-reset-assets">還原預設圖檔與水彩插畫</button>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-section-title">手動模擬天氣與時間預覽</div>
+          <p class="drawer-note" id="weather-location-note">地區：香港（預設）</p>
+          <p class="drawer-note" id="outfit-status-note">穿搭：載入中⋯</p>
+          <button type="button" class="drawer-action-btn" id="menu-toggle-env">開啟模擬天氣與時間預覽</button>
+          <button type="button" class="drawer-action-btn" id="menu-refresh-geo">使用裝置定位更新即時天氣</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 「今天喝什麼茶？」互動抽籤彈窗 -->
+  <div class="modal-backdrop" id="oracle-modal" role="dialog" aria-modal="true" aria-labelledby="oracle-modal-title" hidden>
+    <div class="modal-panel modal-panel-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="oracle-modal-title">今日茶籤</h2>
+          <p class="modal-subtitle" id="oracle-subtitle">宣紙茶籤・隨機薦茶</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="oracle-modal" aria-label="關閉視窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" id="oracle-body"></div>
+    </div>
+  </div>
+
+  <!-- 茶葉詳情、購買明細與沖泡日記時間軸彈窗 -->
+  <div class="modal-backdrop" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title" hidden>
+    <div class="modal-panel modal-panel-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="detail-modal-title">茶品詳情</h2>
+          <p class="modal-subtitle" id="detail-modal-subtitle"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="detail-modal" aria-label="關閉視窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" id="detail-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 新增／編輯茶葉彈窗 -->
+  <div class="modal-backdrop" id="tea-modal" role="dialog" aria-modal="true" aria-labelledby="tea-modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="tea-modal-title">新增茶葉紀錄</h2>
+        <button type="button" class="icon-btn" data-close-modal="tea-modal" aria-label="關閉視窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="tea-form" class="modal-body" novalidate>
+        <input type="hidden" id="tea-id" />
+
+        <div class="form-group">
+          <label for="tea-name">茶葉名稱 <span class="required">*</span></label>
+          <input type="text" id="tea-name" required placeholder="例如：福鼎老白茶壽眉、鳳凰單叢鴨屎香" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tea-category">茶類／品種</label>
+            <input type="text" id="tea-category" list="tea-category-options" placeholder="選擇或自訂輸入" autocomplete="off" />
+            <datalist id="tea-category-options">
+              <option value="綠茶"></option>
+              <option value="白茶"></option>
+              <option value="黃茶"></option>
+              <option value="青茶／烏龍"></option>
+              <option value="紅茶"></option>
+              <option value="黑茶／普洱"></option>
+            </datalist>
+          </div>
+
+          <div class="form-group">
+            <label for="tea-year">年份</label>
+            <input type="number" id="tea-year" min="1900" max="2100" step="1" placeholder="例如：2024" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tea-purchase-date">購買時間</label>
+            <input type="date" id="tea-purchase-date" />
+          </div>
+
+          <div class="form-group">
+            <label for="tea-shop">購買店舖</label>
+            <input type="text" id="tea-shop" placeholder="例如：上環文華茶莊" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tea-weight">剩餘份量</label>
+            <div class="input-with-unit">
+              <input type="number" id="tea-weight" min="0" step="any" placeholder="0" />
+              <select id="tea-unit" aria-label="份量單位">
+                <option value="g">g（克）</option>
+                <option value="兩">兩</option>
+                <option value="餅">餅</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="tea-price">購買價錢（HKD）</label>
+            <div class="input-with-prefix">
+              <span class="input-prefix">HK$</span>
+              <input type="number" id="tea-price" min="0" step="any" placeholder="0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="tea-notes">備註（香氣、焙火程度或沖泡心得）</label>
+          <textarea id="tea-notes" rows="3" placeholder="例如：輕焙火花香顯，建議 95°C 快出水，首泡 8 秒⋯⋯"></textarea>
+        </div>
+
+        <p class="form-error" id="tea-form-error" hidden></p>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="tea-modal">取消</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-tea">儲存茶葉</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notion 三表匯入精靈視窗 -->
+  <div class="modal-backdrop" id="notion-wizard-modal" role="dialog" aria-modal="true" aria-labelledby="wizard-modal-title" hidden>
+    <div class="modal-panel modal-panel-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="wizard-modal-title">Notion 資料匯入精靈（三表關聯）</h2>
+          <p class="modal-subtitle">自動清理 Notion 頁面連結括號，依茶葉名稱關聯主表、購買記錄與沖泡日記</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="notion-wizard-modal" aria-label="關閉視窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="wizard-tabs" role="tablist">
+          <button type="button" class="wizard-tab active" data-step="master">1. 茶葉主表 CSV</button>
+          <button type="button" class="wizard-tab" data-step="purchases">2. 購買記錄 CSV</button>
+          <button type="button" class="wizard-tab" data-step="diaries">3. 沖泡日記 CSV</button>
+        </div>
+
+        <div class="wizard-upload-bar">
+          <input type="file" id="wizard-csv-input" accept=".csv,text/csv" hidden />
+          <button type="button" class="btn btn-ghost" id="btn-wizard-choose-file">選擇對應的 .csv 檔案</button>
+          <span class="wizard-file-status" id="wizard-file-status">尚未選擇檔案</span>
+        </div>
+
+        <div id="wizard-mapping-area" hidden>
+          <div class="mapping-grid" id="wizard-mapping-grid"></div>
+
+          <div class="wizard-options-box" id="wizard-step-options"></div>
+
+          <div class="preview-block">
+            <div class="preview-header">
+              <h3>匯入預覽（已自動清理 Notion 連結）</h3>
+              <span class="preview-hint" id="wizard-preview-hint">顯示前 4 筆</span>
+            </div>
+            <div class="table-scroll">
+              <table class="preview-table" id="wizard-preview-table">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="notion-wizard-modal">關閉</button>
+        <button type="button" class="btn btn-primary" id="btn-wizard-import" disabled>匯入此步驟資料</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示訊息 (Toast) -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

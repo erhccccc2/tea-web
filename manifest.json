@@ -1,0 +1,20 @@
+{
+  "name": "茶室藏珍｜個人茶葉庫存管理",
+  "short_name": "茶室藏珍",
+  "description": "現代清新水彩插畫風格的個人茶葉庫存管理 PWA，支援動態茶室貓咪換裝、天氣連動、飲茶月報與 Notion 三表匯入。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#EEF3F8",
+  "theme_color": "#7C9070",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
