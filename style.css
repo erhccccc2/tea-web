@@ -2278,3 +2278,50 @@ h1, h2, h3 {
   gap: 5px;
   margin-top: 2px;
 }
+
+/* v45：固定並排雙切換篩選按鈕列（日/夜高對比點亮）與詳情總購買金額 */
+.dual-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.dual-toggle-btn {
+  height: 38px;
+  border-radius: var(--radius-md, 14px);
+  border: 1px solid var(--border-light);
+  background: var(--bg-card);
+  color: var(--text-ink);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+}
+.dual-toggle-btn:hover {
+  transform: translateY(-1px);
+  border-color: #9AE6B4;
+}
+.dual-toggle-btn.is-active {
+  background-color: #48BB78;
+  border-color: #48BB78;
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(72, 187, 120, 0.35);
+}
+body.is-night .dual-toggle-btn.is-active {
+  background-color: #68D391;
+  border-color: #68D391;
+  color: #1A202C;
+  font-weight: 700;
+  box-shadow: 0 0 10px rgba(104, 211, 145, 0.45);
+}
+.detail-total-purchase {
+  font-size: 13px;
+  opacity: 0.85;
+  text-align: right;
+  margin-top: 8px;
+  color: var(--text-ink);
+  font-weight: 500;
+}

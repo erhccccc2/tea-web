@@ -291,6 +291,7 @@
   let brewLogs = [];
   let activeCategory = '';
   let handyFilterOnly = false;
+  let openedFilterOnly = false;
   let activeStatFilter = 'instock';
   let reportYear = 2026;
   let reportDrillMonth = new Date().getMonth() + 1;
@@ -364,8 +365,8 @@
     filterShop: document.getElementById('filter-shop'),
     sortStock: document.getElementById('sort-stock'),
     sortPurchase: document.getElementById('sort-purchase'),
-    handyFilterBanner: document.getElementById('handy-filter-banner'),
-    openedFilterBanner: document.getElementById('opened-filter-banner'),
+    btnToggleHandy: document.getElementById('btn-toggle-handy'),
+    btnToggleOpened: document.getElementById('btn-toggle-opened'),
     teaGrid: document.getElementById('tea-grid'),
     emptyState: document.getElementById('empty-state'),
     emptyTitle: document.getElementById('empty-title'),
@@ -668,6 +669,7 @@
     const isNightView = tod === 'night' || tod === 'dusk';
     el.nightWarmOverlay.hidden = !isNightView;
     if (el.reportCard) el.reportCard.classList.toggle('is-night', isNightView);
+    document.body.classList.toggle('is-night', isNightView);
     if (el.btnDayNight) {
       el.btnDayNight.textContent = isNightView ? '🌙 夜間' : '☀️ 日間';
     }
@@ -1883,23 +1885,19 @@
     el.statCards.forEach((card) => {
       card.addEventListener('click', () => {
         const clicked = card.getAttribute('data-stat-filter');
-        if (clicked === 'opened' && activeStatFilter === 'opened') {
-          activeStatFilter = 'instock';
+        if (clicked === 'opened') {
+          openedFilterOnly = !openedFilterOnly;
+          if (openedFilterOnly) activeStatFilter = 'opened';
+          else if (activeStatFilter === 'opened') activeStatFilter = 'instock';
         } else {
           activeStatFilter = clicked;
+          openedFilterOnly = false;
         }
-        el.statCards.forEach((c) => c.classList.toggle('is-active', c.getAttribute('data-stat-filter') === activeStatFilter));
+        syncFilterButtonsUI();
         renderTeaList();
         document.getElementById('tea-list-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
-    if (el.openedFilterBanner) {
-      el.openedFilterBanner.addEventListener('click', () => {
-        activeStatFilter = 'instock';
-        el.statCards.forEach((c) => c.classList.toggle('is-active', c.getAttribute('data-stat-filter') === 'instock'));
-        renderTeaList();
-      });
-    }
 
     el.searchInput.addEventListener('input', renderTeaList);
     if (el.filterShop) el.filterShop.addEventListener('change', renderTeaList);
@@ -1915,9 +1913,19 @@
         renderTeaList();
       });
     }
-    if (el.handyFilterBanner) {
-      el.handyFilterBanner.addEventListener('click', () => {
-        handyFilterOnly = false;
+    if (el.btnToggleHandy) {
+      el.btnToggleHandy.addEventListener('click', () => {
+        handyFilterOnly = !handyFilterOnly;
+        syncFilterButtonsUI();
+        renderTeaList();
+      });
+    }
+    if (el.btnToggleOpened) {
+      el.btnToggleOpened.addEventListener('click', () => {
+        openedFilterOnly = !openedFilterOnly;
+        if (openedFilterOnly) activeStatFilter = 'opened';
+        else if (activeStatFilter === 'opened') activeStatFilter = 'instock';
+        syncFilterButtonsUI();
         renderTeaList();
       });
     }
@@ -1954,6 +1962,7 @@
         const action = btn.getAttribute('data-action');
         if (action === 'filter-handy') {
           handyFilterOnly = !handyFilterOnly;
+          syncFilterButtonsUI();
           renderTeaList();
           return;
         }
@@ -2254,6 +2263,7 @@
     const filtered = teas.filter((t) => {
       if (activeCategory && t.category !== activeCategory) return false;
       if (handyFilterOnly && !t.handy) return false;
+      if (openedFilterOnly && !isTeaOpened(t)) return false;
       if (activeStatFilter === 'instock' && (Number(t.weight) || 0) <= 0) return false;
       if (activeStatFilter === 'depleted' && (Number(t.weight) || 0) > 0) return false;
       if (activeStatFilter === 'opened' && !isTeaOpened(t)) return false;
@@ -2281,13 +2291,24 @@
     return filtered;
   }
 
+  function syncFilterButtonsUI() {
+    if (el.btnToggleHandy) {
+      el.btnToggleHandy.classList.toggle('is-active', handyFilterOnly);
+      el.btnToggleHandy.setAttribute('aria-pressed', String(handyFilterOnly));
+    }
+    if (el.btnToggleOpened) {
+      el.btnToggleOpened.classList.toggle('is-active', openedFilterOnly);
+      el.btnToggleOpened.setAttribute('aria-pressed', String(openedFilterOnly));
+    }
+    el.statCards.forEach((c) => {
+      const f = c.getAttribute('data-stat-filter');
+      const active = f === 'opened' ? openedFilterOnly : (!openedFilterOnly && f === activeStatFilter);
+      c.classList.toggle('is-active', active);
+    });
+  }
+
   function renderTeaList() {
-    if (el.handyFilterBanner) {
-      el.handyFilterBanner.hidden = !handyFilterOnly;
-    }
-    if (el.openedFilterBanner) {
-      el.openedFilterBanner.hidden = activeStatFilter !== 'opened';
-    }
+    syncFilterButtonsUI();
     const list = getFilteredAndSortedTeas();
     if (list.length === 0) {
       el.teaGrid.innerHTML = '';
@@ -2306,6 +2327,20 @@
 
     el.emptyState.hidden = true;
     el.teaGrid.innerHTML = list.map(createTeaCardHtml).join('');
+  }
+
+  function getUniquePackLabel(tea) {
+    const purchases = Array.isArray(tea.purchases) ? tea.purchases : [];
+    const seen = new Set();
+    const packs = [];
+    purchases.forEach((p) => {
+      const val = String((p && p.pack) || '').trim();
+      if (val && !seen.has(val)) {
+        seen.add(val);
+        packs.push(val);
+      }
+    });
+    return packs.length > 0 ? packs.join(' / ') : '—';
   }
 
   function createTeaCardHtml(tea) {
@@ -2363,8 +2398,8 @@
             <span class="tea-meta-value">${(Number(tea.totalIn) || 0) > 0 ? `${Number(tea.totalIn)} g` : '—'}</span>
           </div>
           <div class="tea-meta-item">
-            <span class="tea-meta-label">購買價錢</span>
-            <span class="tea-meta-value">${tea.price > 0 ? `HK$ ${Number(tea.price).toLocaleString('zh-Hant')}` : '—'}</span>
+            <span class="tea-meta-label">包裝</span>
+            <span class="tea-meta-value">${escapeHtml(getUniquePackLabel(tea))}</span>
           </div>
           <div class="tea-meta-item">
             <span class="tea-meta-label">平均單價</span>
@@ -2492,6 +2527,11 @@
             </table>
           </div>
         `}
+        ${(() => {
+          const sumFromPurchases = purchases.reduce((sum, p) => sum + (Number(p && p.price) || 0), 0);
+          const totalPurchaseAmt = sumFromPurchases > 0 ? sumFromPurchases : (Number(tea.price) || 0);
+          return `<div class="detail-total-purchase">總購買金額：${totalPurchaseAmt > 0 ? `HK$ ${totalPurchaseAmt.toLocaleString('zh-Hant')}` : 'HK$ 0'}</div>`;
+        })()}
       </div>
 
       <div>

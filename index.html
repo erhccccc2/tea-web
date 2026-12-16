@@ -261,12 +261,15 @@
           </select>
         </div>
       </div>
+
+      <div class="dual-toggle-row" id="dual-toggle-row" aria-label="快速篩選切換">
+        <button type="button" class="dual-toggle-btn" id="btn-toggle-handy" aria-pressed="false">✨ 隨手可取</button>
+        <button type="button" class="dual-toggle-btn" id="btn-toggle-opened" aria-pressed="false">🍵 已開喝</button>
+      </div>
     </section>
 
     <!-- 茶葉列表 -->
     <main id="tea-list-section">
-      <button type="button" class="handy-filter-banner" id="handy-filter-banner" hidden>✨ 目前篩選：隨手可取（點擊取消）</button>
-      <button type="button" class="handy-filter-banner" id="opened-filter-banner" hidden>🍵 目前篩選：已開喝（點擊取消）</button>
       <div class="tea-grid" id="tea-grid"></div>
 
       <div class="empty-state" id="empty-state" hidden>
