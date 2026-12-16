@@ -357,7 +357,7 @@
     reportDrilldownList: document.getElementById('report-drilldown-list'),
     statInstockCount: document.getElementById('stat-instock-count'),
     statTotalGrams: document.getElementById('stat-total-grams'),
-    statTotalValue: document.getElementById('stat-total-value'),
+    statOpenedCount: document.getElementById('stat-opened-count'),
     statDepletedCount: document.getElementById('stat-depleted-count'),
     statCards: document.querySelectorAll('.mini-stat-card'),
     searchInput: document.getElementById('search-input'),
@@ -365,6 +365,7 @@
     sortStock: document.getElementById('sort-stock'),
     sortPurchase: document.getElementById('sort-purchase'),
     handyFilterBanner: document.getElementById('handy-filter-banner'),
+    openedFilterBanner: document.getElementById('opened-filter-banner'),
     teaGrid: document.getElementById('tea-grid'),
     emptyState: document.getElementById('empty-state'),
     emptyTitle: document.getElementById('empty-title'),
@@ -666,6 +667,7 @@
     el.envStatusDot.style.backgroundColor = tod === 'night' ? '#D4B46A' : (wType === 'rain' ? '#6B8E9B' : '#7C9070');
     const isNightView = tod === 'night' || tod === 'dusk';
     el.nightWarmOverlay.hidden = !isNightView;
+    if (el.reportCard) el.reportCard.classList.toggle('is-night', isNightView);
     if (el.btnDayNight) {
       el.btnDayNight.textContent = isNightView ? '🌙 夜間' : '☀️ 日間';
     }
@@ -1880,13 +1882,24 @@
 
     el.statCards.forEach((card) => {
       card.addEventListener('click', () => {
-        activeStatFilter = card.getAttribute('data-stat-filter');
-        if (activeStatFilter === 'value') el.sortBy.value = 'price-desc';
-        el.statCards.forEach((c) => c.classList.toggle('is-active', c === card));
+        const clicked = card.getAttribute('data-stat-filter');
+        if (clicked === 'opened' && activeStatFilter === 'opened') {
+          activeStatFilter = 'instock';
+        } else {
+          activeStatFilter = clicked;
+        }
+        el.statCards.forEach((c) => c.classList.toggle('is-active', c.getAttribute('data-stat-filter') === activeStatFilter));
         renderTeaList();
         document.getElementById('tea-list-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
+    if (el.openedFilterBanner) {
+      el.openedFilterBanner.addEventListener('click', () => {
+        activeStatFilter = 'instock';
+        el.statCards.forEach((c) => c.classList.toggle('is-active', c.getAttribute('data-stat-filter') === 'instock'));
+        renderTeaList();
+      });
+    }
 
     el.searchInput.addEventListener('input', renderTeaList);
     if (el.filterShop) el.filterShop.addEventListener('change', renderTeaList);
@@ -2108,15 +2121,19 @@
       const sortedCats = [...catCountMap.entries()].sort((a, b) => b[1] - a[1]);
       let favHtml = '<span style="font-size:0.78rem;color:#94A3B8;">暫無紀錄</span>';
       if (sortedCats.length > 0) {
-        const [favCat, favCnt] = sortedCats[0];
-        const pct = Math.round((favCnt / Math.max(1, periodEntries.length)) * 100);
-        const catColor = getCategoryColor(favCat);
+        const maxCatCnt = sortedCats[0][1];
+        const tiedCats = sortedCats.filter(([, cnt]) => cnt === maxCatCnt);
+        const pct = Math.round((maxCatCnt / Math.max(1, periodEntries.length)) * 100);
         favHtml = `
-          <div class="insight-fav-cat">
-            <span class="insight-fav-dot" style="background-color:${catColor}"></span>
-            <span>${escapeHtml(favCat)} · ${favCnt} 次</span>
+          <div class="insight-fav-list">
+            ${tiedCats.map(([favCat, favCnt]) => `
+              <div class="insight-fav-cat">
+                <span class="insight-fav-dot" style="background-color:${getCategoryColor(favCat)}"></span>
+                <span>${escapeHtml(favCat)} · ${favCnt} 次</span>
+              </div>
+            `).join('')}
           </div>
-          <div class="insight-fav-sub">佔該時段沖泡 ${pct}%</div>
+          <div class="insight-fav-sub">${tiedCats.length > 1 ? '並列第一 · ' : ''}佔該時段沖泡 ${pct}%</div>
         `;
       }
 
@@ -2181,9 +2198,16 @@
     });
   }
 
+  function isTeaOpened(t) {
+    if ((Number(t.weight) || 0) <= 0) return false;
+    const hasOpenedPurchase = Array.isArray(t.purchases) && t.purchases.some((p) => String(p.status || '').includes('已開喝'));
+    const hasConsumption = (Number(t.totalOut) || 0) > 0 || (Array.isArray(t.diaries) && t.diaries.length > 0);
+    return hasOpenedPurchase || hasConsumption;
+  }
+
   function renderFourStats() {
     const instockCount = teas.filter((t) => (Number(t.weight) || 0) > 0).length;
-    const totalValue = teas.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
+    const openedCount = teas.filter(isTeaOpened).length;
     const depletedCount = teas.filter((t) => (Number(t.weight) || 0) <= 0).length;
     const totalGrams = teas.reduce((sum, t) => {
       const w = Number(t.weight) || 0;
@@ -2195,7 +2219,7 @@
 
     el.statInstockCount.textContent = instockCount.toLocaleString('zh-Hant');
     el.statTotalGrams.innerHTML = `${Math.round(totalGrams).toLocaleString('zh-Hant')}<small>g</small>`;
-    el.statTotalValue.innerHTML = `<small>HK$</small>${Math.round(totalValue).toLocaleString('zh-Hant')}`;
+    if (el.statOpenedCount) el.statOpenedCount.textContent = openedCount.toLocaleString('zh-Hant');
     el.statDepletedCount.textContent = depletedCount.toLocaleString('zh-Hant');
   }
 
@@ -2232,6 +2256,7 @@
       if (handyFilterOnly && !t.handy) return false;
       if (activeStatFilter === 'instock' && (Number(t.weight) || 0) <= 0) return false;
       if (activeStatFilter === 'depleted' && (Number(t.weight) || 0) > 0) return false;
+      if (activeStatFilter === 'opened' && !isTeaOpened(t)) return false;
       if (shopFilter && String(t.shop || '').trim() !== shopFilter) return false;
       if (query) {
         const haystack = [t.name, t.category, t.shop, t.notes, String(t.year || '')].join(' ').toLowerCase();
@@ -2259,6 +2284,9 @@
   function renderTeaList() {
     if (el.handyFilterBanner) {
       el.handyFilterBanner.hidden = !handyFilterOnly;
+    }
+    if (el.openedFilterBanner) {
+      el.openedFilterBanner.hidden = activeStatFilter !== 'opened';
     }
     const list = getFilteredAndSortedTeas();
     if (list.length === 0) {

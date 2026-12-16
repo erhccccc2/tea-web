@@ -465,9 +465,29 @@ h1, h2, h3 {
 .bar-fill {
   width: 100%;
   border-radius: 6px 6px 2px 2px;
-  background-color: var(--accent);
+  background-color: #A3B899;
   min-height: 3px;
-  transition: height 0.35s ease;
+  transition: height 0.35s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.report-card.is-night .bar-fill:not(.is-zero) {
+  background-color: #2D4A36;
+}
+.bar-col.is-active .bar-fill:not(.is-zero) {
+  background-color: #48BB78;
+  box-shadow: 0 2px 8px rgba(72, 187, 120, 0.35);
+}
+.report-card.is-night .bar-col.is-active .bar-fill:not(.is-zero) {
+  background-color: #68D391;
+  box-shadow: 0 0 10px rgba(104, 211, 145, 0.5);
+}
+.bar-col.is-active .bar-val {
+  color: #2F855A;
+  font-weight: 800;
+}
+.report-card.is-night .bar-col.is-active .bar-val,
+.report-card.is-night .bar-col.is-active .bar-label {
+  color: #68D391;
+  font-weight: 700;
 }
 
 .bar-fill.is-zero {
@@ -2249,4 +2269,12 @@ h1, h2, h3 {
 .insight-fav-sub {
   font-size: 0.76rem;
   color: var(--text-secondary);
+}
+
+/* v43：並列最愛茶類清單 */
+.insight-fav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
 }

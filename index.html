@@ -185,7 +185,7 @@
         <div class="report-drilldown-header">
           <span class="report-drilldown-title" id="report-drilldown-title">沖泡記錄明細</span>
           <div class="report-drilldown-actions">
-            <button type="button" class="report-fullyear-btn" id="btn-show-full-year">顯示全年紀錄</button>
+            <button type="button" class="report-fullyear-btn" id="btn-show-full-year">查看全年</button>
             <button type="button" class="icon-btn" id="btn-close-drilldown" aria-label="收合沖泡明細">✕</button>
           </div>
         </div>
@@ -206,9 +206,9 @@
         <span class="mini-stat-label">總剩餘克數</span>
       </button>
 
-      <button type="button" class="mini-stat-card" data-stat-filter="value">
-        <span class="mini-stat-value" id="stat-total-value"><small>HK$</small>0</span>
-        <span class="mini-stat-label">庫存總價值</span>
+      <button type="button" class="mini-stat-card" data-stat-filter="opened">
+        <span class="mini-stat-value" id="stat-opened-count">0</span>
+        <span class="mini-stat-label">已開喝</span>
       </button>
 
       <button type="button" class="mini-stat-card" data-stat-filter="depleted">
@@ -266,6 +266,7 @@
     <!-- 茶葉列表 -->
     <main id="tea-list-section">
       <button type="button" class="handy-filter-banner" id="handy-filter-banner" hidden>✨ 目前篩選：隨手可取（點擊取消）</button>
+      <button type="button" class="handy-filter-banner" id="opened-filter-banner" hidden>🍵 目前篩選：已開喝（點擊取消）</button>
       <div class="tea-grid" id="tea-grid"></div>
 
       <div class="empty-state" id="empty-state" hidden>
