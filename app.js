@@ -290,6 +290,7 @@
   let teas = [];
   let brewLogs = [];
   let activeCategory = '';
+  let handyFilterOnly = false;
   let activeStatFilter = 'instock';
   let reportYear = 2026;
   let reportDrillMonth = null;
@@ -359,8 +360,10 @@
     statDepletedCount: document.getElementById('stat-depleted-count'),
     statCards: document.querySelectorAll('.mini-stat-card'),
     searchInput: document.getElementById('search-input'),
-    filterYear: document.getElementById('filter-year'),
-    sortBy: document.getElementById('sort-by'),
+    filterShop: document.getElementById('filter-shop'),
+    sortStock: document.getElementById('sort-stock'),
+    sortPurchase: document.getElementById('sort-purchase'),
+    handyFilterBanner: document.getElementById('handy-filter-banner'),
     teaGrid: document.getElementById('tea-grid'),
     emptyState: document.getElementById('empty-state'),
     emptyTitle: document.getElementById('empty-title'),
@@ -513,7 +516,7 @@
     scene.paperPattern = createPaperNoisePattern(scene.ctx);
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
-    const anchors = ['window_gaze', 'window_read', 'sofa', 'brewing', 'swinging', 'rug', 'cabinet'];
+    const anchors = Object.keys(SPOT_CONFIG);
     const initialSpot = anchors[Math.floor(Math.random() * anchors.length)];
     switchCatAnchor(initialSpot, false);
     requestAnimationFrame(animateScene);
@@ -597,7 +600,13 @@
       if (customAssets.catSlots && customAssets.catSlots.window_gaze) return customAssets.catSlots.window_gaze;
       if (probedAssets.catUrls.window_gaze) return probedAssets.catUrls.window_gaze;
     }
-    if (pose === 'window_read') {
+    if (pose === 'read' || pose === 'window_read') {
+      const hour = getEffectiveHour();
+      const isNightPajama = hour >= 22 || hour < 10;
+      if (isNightPajama) {
+        if (customAssets.catSlots && customAssets.catSlots.pajama_read) return customAssets.catSlots.pajama_read;
+        if (probedAssets.catUrls.pajama_read) return probedAssets.catUrls.pajama_read;
+      }
       if (customAssets.catSlots && customAssets.catSlots.window_read) return customAssets.catSlots.window_read;
       if (probedAssets.catUrls.window_read) return probedAssets.catUrls.window_read;
       if (customAssets.catSlots && customAssets.catSlots.sitting) return customAssets.catSlots.sitting;
@@ -634,7 +643,7 @@
 
   function syncCatVisuals() {
     const outfit = getOutfitConfig();
-    const spotCfg = SPOT_CONFIG[scene.cat.state] || SPOT_CONFIG.rug;
+    const spotCfg = SPOT_CONFIG[scene.cat.state] || SPOT_CONFIG.rug_sit;
     const imgSrc = resolveCatImageUrl(outfit.slot, spotCfg.pose || 'standing');
     if (lastAppliedCatSrc !== imgSrc) {
       el.catImg.src = imgSrc;
@@ -708,13 +717,20 @@
   }
 
   const SPOT_CONFIG = {
-    window_gaze: { xPct: 41, yPct: 68, scale: 0.78, facingLeft: false, pose: 'window_gaze', bubble: '🌿 望窗沈思' },
-    window_read: { xPct: 51, yPct: 68, scale: 0.76, facingLeft: false, pose: 'window_read', bubble: '📖 窗邊閱讀中' },
-    sofa:        { xPct: 83, yPct: 75, scale: 0.85, facingLeft: false, pose: 'sofa',        bubble: '📚 梳化懶洋洋' },
-    brewing:     { xPct: 47, yPct: 75, scale: 0.88, facingLeft: false, pose: 'brewing',     bubble: '🍵 專心泡茶' },
-    swinging:    { xPct: 74, yPct: 69, scale: 0.80, facingLeft: true,  pose: 'sitting',     bubble: '💤 吊椅小憩' },
-    rug:         { xPct: 34, yPct: 88, scale: 0.95, facingLeft: false, pose: 'sitting',     bubble: '🐾 悠閒發呆' },
-    cabinet:     { xPct: 27, yPct: 82, scale: 0.95, facingLeft: true,  pose: 'standing',    bubble: '🔍 挑一款好茶' }
+    sofa_sit:       { left: 86, top: 84, scale: 0.85, flipX: false, pose: 'sitting',     bubble: '🐾 梳化小憩' },
+    sofa_lie:       { left: 84, top: 77, scale: 0.86, flipX: false, pose: 'sofa',        bubble: '🛋️ 梳化懶洋洋' },
+    sofa_read:      { left: 85, top: 82, scale: 0.84, flipX: false, pose: 'read',        bubble: '📖 梳化閱讀中' },
+    win_left_sit:   { left: 39, top: 68, scale: 0.74, flipX: false, pose: 'sitting',     bubble: '🌿 左窗枕小憩' },
+    win_left_read:  { left: 41, top: 67, scale: 0.75, flipX: false, pose: 'read',        bubble: '📖 左窗枕閱讀' },
+    win_right_sit:  { left: 59, top: 68, scale: 0.74, flipX: true,  pose: 'sitting',     bubble: '🌤️ 右窗枕發呆' },
+    win_right_read: { left: 57, top: 67, scale: 0.75, flipX: true,  pose: 'read',        bubble: '📚 右窗枕看書' },
+    win_floor_gaze: { left: 44, top: 76, scale: 0.82, flipX: false, pose: 'window_gaze', bubble: '🌿 望窗沈思' },
+    cabinet_stand:  { left: 26, top: 82, scale: 0.95, flipX: true,  pose: 'standing',    bubble: '🔍 挑一款好茶' },
+    cabinet_sit:    { left: 28, top: 84, scale: 0.92, flipX: true,  pose: 'sitting',     bubble: '🗄️ 盤點茶庫' },
+    brewing:        { left: 47, top: 75, scale: 0.88, flipX: false, pose: 'brewing',     bubble: '🍵 專心泡茶' },
+    swinging:       { left: 74, top: 69, scale: 0.80, flipX: true,  pose: 'sitting',     bubble: '💤 吊椅小憩' },
+    rug_sit:        { left: 34, top: 88, scale: 0.95, flipX: false, pose: 'sitting',     bubble: '🐾 悠閒發呆' },
+    rug_sofa_read:  { left: 72, top: 90, scale: 0.96, flipX: false, pose: 'read',        bubble: '📖 地毯悠閒看書' }
   };
 
   function refreshCatPoseBubble() {
@@ -729,18 +745,20 @@
   }
 
   function applyCatAnchorImmediate(spotName) {
-    const cfg = SPOT_CONFIG[spotName] || SPOT_CONFIG.rug;
-    scene.cat.xPct = cfg.xPct;
+    const cfg = SPOT_CONFIG[spotName] || SPOT_CONFIG.rug_sit;
+    scene.cat.xPct = cfg.left;
     scene.cat.state = spotName;
-    scene.cat.dir = cfg.facingLeft ? -1 : 1;
+    scene.cat.dir = cfg.flipX ? -1 : 1;
 
-    el.catActor.style.left = `${cfg.xPct}%`;
-    el.catActor.style.top = `${cfg.yPct}%`;
+    el.catActor.style.left = `${cfg.left}%`;
+    el.catActor.style.top = `${cfg.top}%`;
     el.catActor.style.setProperty('--cat-scale', String(cfg.scale));
 
-    el.catActor.classList.remove('is-window_gaze', 'is-window_read', 'is-sofa', 'is-cabinet', 'is-brewing', 'is-window', 'is-swinging', 'is-rug');
+    el.catActor.className = 'cat-actor is-idle';
     el.catActor.classList.add(`is-${spotName}`);
-    el.catActor.classList.toggle('is-facing-left', Boolean(cfg.facingLeft));
+    if (spotName === 'brewing') el.catActor.classList.add('is-brewing');
+    if (spotName === 'swinging') el.catActor.classList.add('is-swinging');
+    el.catActor.classList.toggle('is-facing-left', Boolean(cfg.flipX));
 
     syncCatVisuals();
     refreshCatPoseBubble();
@@ -769,7 +787,7 @@
 
   function triggerCatPickTea(onPicked) {
     setCatBubbleText('正在左側茶櫃挑選好茶⋯⋯', false);
-    switchCatAnchor('cabinet', true, () => {
+    switchCatAnchor('cabinet_stand', true, () => {
       setTimeout(() => {
         if (typeof onPicked === 'function') onPicked();
       }, 360);
@@ -1254,9 +1272,16 @@
   // =========================================================
   // 2. 「今天喝什麼茶？」抽籤互動
   // =========================================================
+  function getOracleTeaPool() {
+    const inStock = teas.filter((t) => (Number(t.weight) || 0) > 0);
+    const handyPool = inStock.filter((t) => t.handy);
+    if (handyPool.length > 0) return { pool: handyPool, isHandyScoped: true };
+    return { pool: inStock, isHandyScoped: false };
+  }
+
   function openTeaOracle() {
-    const inStockTeas = teas.filter((t) => (Number(t.weight) || 0) > 0);
-    if (inStockTeas.length === 0) {
+    const { pool, isHandyScoped } = getOracleTeaPool();
+    if (pool.length === 0) {
       el.oracleSubtitle.textContent = '目前茶櫃空空如也';
       el.oracleBody.innerHTML = `
         <p class="oracle-prompt">茶罐目前都喝光囉，先新增茶葉或載入示範茶品吧！</p>
@@ -1271,15 +1296,19 @@
       return;
     }
 
-    const availableCategories = CATEGORY_META.map((m) => m.name).filter((name) => inStockTeas.some((t) => fuzzyNormalizeCategory(t.category) === name));
+    if (!isHandyScoped) {
+      showToast('目前尚未設定「隨手可取」在庫茶品，已改為從全庫抽選。');
+    }
+
+    const availableCategories = CATEGORY_META.map((m) => m.name).filter((name) => pool.some((t) => fuzzyNormalizeCategory(t.category) === name));
     const shuffled = availableCategories.sort(() => Math.random() - 0.5).slice(0, 3);
 
-    el.oracleSubtitle.textContent = '從目前尚有庫存的茶類中隨機推薦';
+    el.oracleSubtitle.textContent = isHandyScoped ? '限定「隨手可取」在庫茶品推薦' : '從目前尚有庫存的茶類中隨機推薦';
     el.oracleBody.innerHTML = `
       <p class="oracle-prompt">「今天想喝什麼茶呢？」</p>
       <div class="oracle-choices">
         ${shuffled.map((cat) => {
-          const count = inStockTeas.filter((t) => fuzzyNormalizeCategory(t.category) === cat).length;
+          const count = pool.filter((t) => fuzzyNormalizeCategory(t.category) === cat).length;
           return `
             <button type="button" class="oracle-choice-btn" data-oracle-cat="${escapeHtml(cat)}">
               <span>${escapeHtml(cat)}</span>
@@ -1302,12 +1331,12 @@
   }
 
   function showOracleResult(category, excludeId = '') {
-    const pool = teas.filter((t) => (Number(t.weight) || 0) > 0 && fuzzyNormalizeCategory(t.category) === category);
+    const { pool: scopedPool } = getOracleTeaPool();
+    const pool = scopedPool.filter((t) => fuzzyNormalizeCategory(t.category) === category);
     if (pool.length === 0) return;
 
     const candidates = pool.length > 1 && excludeId ? pool.filter((t) => t.id !== excludeId) : pool;
     const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    const step = getBrewStep(picked.unit).amount;
 
     el.oracleSubtitle.textContent = `茶貓從「${category}」茶櫃為您取出`;
     const coverSrc = picked.coverDataUrl || picked.coverUrl || '';
@@ -1324,12 +1353,15 @@
         ${picked.notes ? `<p class="oracle-ticket-notes">${escapeHtml(picked.notes)}</p>` : ''}
       </div>
       <div class="oracle-ticket-actions">
-        <button type="button" class="btn btn-primary" id="btn-oracle-brew">就泡這款 (-${step}${escapeHtml(picked.unit)})</button>
-        <button type="button" class="btn btn-ghost" id="btn-oracle-reroll">換一罐</button>
+        <button type="button" class="btn btn-primary" id="btn-oracle-brew">🍵 就泡這款</button>
+        <button type="button" class="btn btn-ghost" id="btn-oracle-reroll">🔄 換一籤</button>
       </div>
     `;
 
-    document.getElementById('btn-oracle-brew').addEventListener('click', () => { closeModal('oracle-modal'); quickBrew(picked.id); });
+    document.getElementById('btn-oracle-brew').addEventListener('click', () => {
+      closeModal('oracle-modal');
+      openDetailModal(picked.id, { focusBrewForm: true });
+    });
     document.getElementById('btn-oracle-reroll').addEventListener('click', () => {
       closeModal('oracle-modal');
       triggerCatPickTea(() => showOracleResult(category, picked.id));
@@ -1347,19 +1379,21 @@
   ];
 
   function openDirectTeaFortune(excludeId = '') {
-    const inStock = teas.filter((t) => (Number(t.weight) || 0) > 0);
-    if (inStock.length === 0) {
+    const { pool, isHandyScoped } = getOracleTeaPool();
+    if (pool.length === 0) {
       openTeaOracle();
       return;
     }
-    const candidates = inStock.length > 1 && excludeId ? inStock.filter((t) => t.id !== excludeId) : inStock;
+    if (!isHandyScoped && !excludeId) {
+      showToast('目前尚未設定「隨手可取」在庫茶品，已改為從全庫抽選。');
+    }
+    const candidates = pool.length > 1 && excludeId ? pool.filter((t) => t.id !== excludeId) : pool;
     const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    const step = getBrewStep(picked.unit).amount;
     const quote = POETIC_TEA_QUOTES[Math.floor(Math.random() * POETIC_TEA_QUOTES.length)];
     const catColor = getCategoryColor(picked.category);
     const coverSrc = picked.coverDataUrl || picked.coverUrl || '';
 
-    el.oracleSubtitle.textContent = '中央茶桌・古風今日茶籤';
+    el.oracleSubtitle.textContent = isHandyScoped ? '中央茶桌・隨手可取今日茶籤' : '中央茶桌・古風今日茶籤';
     el.oracleBody.innerHTML = `
       <p class="oracle-poetic-quote">${escapeHtml(quote)}</p>
       ${coverSrc ? `<div class="oracle-cover-banner"><img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(picked.name)}" /></div>` : ''}
@@ -1374,14 +1408,14 @@
         ${picked.notes ? `<p class="oracle-ticket-notes">${escapeHtml(picked.notes)}</p>` : ''}
       </div>
       <div class="oracle-ticket-actions">
-        <button type="button" class="btn btn-primary" id="btn-fortune-brew">🍵 就泡這款 (-${step}${escapeHtml(picked.unit)})</button>
+        <button type="button" class="btn btn-primary" id="btn-fortune-brew">🍵 就泡這款</button>
         <button type="button" class="btn btn-ghost" id="btn-fortune-reroll">🔄 換一籤</button>
       </div>
     `;
 
     document.getElementById('btn-fortune-brew').addEventListener('click', () => {
       closeModal('oracle-modal');
-      quickBrew(picked.id);
+      openDetailModal(picked.id, { focusBrewForm: true });
     });
     document.getElementById('btn-fortune-reroll').addEventListener('click', () => {
       openDirectTeaFortune(picked.id);
@@ -1517,7 +1551,7 @@
     nightBgProbe.onload = () => { probedAssets.nightBgImg = nightBgProbe; };
     nightBgProbe.src = 'assets/tearoom-night.png';
 
-    const extraPoses = ['window_gaze', 'window_read', 'sofa'];
+    const extraPoses = ['window_gaze', 'window_read', 'pajama_read', 'sofa'];
     const allSlots = [...new Set([...Object.keys(OUTFIT_SLOTS), ...extraPoses])];
     allSlots.forEach((slot) => {
       const url = `assets/cat_${slot}.png`;
@@ -1766,21 +1800,26 @@
       e.stopPropagation();
       openCabinetModal();
     });
+    const WIN_CYCLE = ['win_left_sit', 'win_left_read', 'win_right_sit', 'win_right_read', 'win_floor_gaze'];
     el.hotspotWindow.addEventListener('click', (e) => {
       e.stopPropagation();
-      const nextWin = scene.cat.state === 'window_gaze' ? 'window_read' : 'window_gaze';
+      const idx = WIN_CYCLE.indexOf(scene.cat.state);
+      const nextWin = WIN_CYCLE[(idx + 1) % WIN_CYCLE.length];
       switchCatAnchor(nextWin, true);
-      setCatBubbleText(nextWin === 'window_gaze' ? '站在窗前靜靜望著窗外風景～' : '趴在窗台軟墊上翻閱茶書～');
+      setCatBubbleText(SPOT_CONFIG[nextWin].bubble || '在窗邊靜靜品茗賞景～');
     });
     el.hotspotTable.addEventListener('click', (e) => {
       e.stopPropagation();
       openDirectTeaFortune();
     });
+    const SOFA_CYCLE = ['sofa_sit', 'sofa_lie', 'sofa_read'];
     if (el.hotspotSofa) {
       el.hotspotSofa.addEventListener('click', (e) => {
         e.stopPropagation();
-        switchCatAnchor('sofa', true);
-        setCatBubbleText('仰躺在梳化上懶洋洋地看書～');
+        const idx = SOFA_CYCLE.indexOf(scene.cat.state);
+        const nextSofa = SOFA_CYCLE[(idx + 1) % SOFA_CYCLE.length];
+        switchCatAnchor(nextSofa, true);
+        setCatBubbleText(SPOT_CONFIG[nextSofa].bubble || '在梳化上悠閒歇息～');
       });
     }
     el.hotspotChair.addEventListener('click', (e) => {
@@ -1788,10 +1827,13 @@
       switchCatAnchor('swinging', true);
       setCatBubbleText('坐進藤編吊椅裡輕輕晃呀晃～');
     });
+    const RUG_CYCLE = ['rug_sit', 'rug_sofa_read'];
     el.hotspotRug.addEventListener('click', (e) => {
       e.stopPropagation();
-      switchCatAnchor('rug', true);
-      setCatBubbleText('坐在地毯中央靜靜陪你喝茶～');
+      const idx = RUG_CYCLE.indexOf(scene.cat.state);
+      const nextRug = RUG_CYCLE[(idx + 1) % RUG_CYCLE.length];
+      switchCatAnchor(nextRug, true);
+      setCatBubbleText(SPOT_CONFIG[nextRug].bubble || '坐在地毯上靜靜陪你喝茶～');
     });
     el.btnCatBubble.addEventListener('click', (e) => { e.stopPropagation(); openTeaOracle(); });
 
@@ -1838,8 +1880,25 @@
     });
 
     el.searchInput.addEventListener('input', renderTeaList);
-    el.filterYear.addEventListener('change', renderTeaList);
-    el.sortBy.addEventListener('change', renderTeaList);
+    if (el.filterShop) el.filterShop.addEventListener('change', renderTeaList);
+    if (el.sortStock) {
+      el.sortStock.addEventListener('change', () => {
+        if (el.sortStock.value && el.sortPurchase) el.sortPurchase.value = '';
+        renderTeaList();
+      });
+    }
+    if (el.sortPurchase) {
+      el.sortPurchase.addEventListener('change', () => {
+        if (el.sortPurchase.value && el.sortStock) el.sortStock.value = '';
+        renderTeaList();
+      });
+    }
+    if (el.handyFilterBanner) {
+      el.handyFilterBanner.addEventListener('click', () => {
+        handyFilterOnly = false;
+        renderTeaList();
+      });
+    }
     el.teaForm.addEventListener('submit', handleTeaFormSubmit);
 
     el.wizardTabs.forEach((tab) => {
@@ -1871,7 +1930,12 @@
         e.stopPropagation();
         const id = btn.getAttribute('data-id');
         const action = btn.getAttribute('data-action');
-        if (action === 'brew') quickBrew(id);
+        if (action === 'filter-handy') {
+          handyFilterOnly = !handyFilterOnly;
+          renderTeaList();
+          return;
+        }
+        if (action === 'brew') openDetailModal(id, { focusBrewForm: true });
         if (action === 'edit') openTeaModal(id);
         if (action === 'delete') deleteTea(id);
         return;
@@ -1904,9 +1968,15 @@
     renderCategoryPills();
     renderMonthlyReport();
     renderFourStats();
-    renderYearFilter();
+    renderShopFilter();
     renderTeaList();
   }
+
+  const PILL_ROWS = [
+    ['福白', '雲白', '綠茶', '黃茶'],
+    ['烏龍茶系', '鳳凰單欉', '岩茶'],
+    ['紅茶', '熟茶', '生茶', '樣品', '其他']
+  ];
 
   function renderCategoryPills() {
     const counts = {};
@@ -1916,15 +1986,21 @@
       if (counts[t.category] !== undefined) counts[t.category] += 1;
     });
 
-    el.categoryPills.innerHTML = CATEGORY_META.map((m) => {
-      const isActive = activeCategory === m.name;
-      return `
-        <button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-category="${escapeHtml(m.name)}">
-          <span class="cat-dot" style="background-color: ${m.color}"></span>
-          <span>${escapeHtml(m.name)} ${counts[m.name]}</span>
-        </button>
-      `;
-    }).join('');
+    const colorMap = new Map(CATEGORY_META.map((m) => [m.name, m.color]));
+    el.categoryPills.innerHTML = PILL_ROWS.map((rowNames) => `
+      <div class="cat-pill-row">
+        ${rowNames.map((name) => {
+          const isActive = activeCategory === name;
+          const color = colorMap.get(name) || '#CBD5E0';
+          return `
+            <button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-category="${escapeHtml(name)}">
+              <span class="cat-dot" style="background-color: ${color}"></span>
+              <span>${escapeHtml(name)} ${counts[name] ?? 0}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `).join('');
   }
 
   function renderMonthlyReport() {
@@ -2062,24 +2138,40 @@
     el.statDepletedCount.textContent = depletedCount.toLocaleString('zh-Hant');
   }
 
-  function renderYearFilter() {
-    const currentYear = el.filterYear.value;
-    const years = [...new Set(teas.map((t) => t.year).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
-    el.filterYear.innerHTML = '<option value="">全部年份</option>' +
-      years.map((y) => `<option value="${escapeHtml(String(y))}">${escapeHtml(String(y))} 年</option>`).join('');
-    if (years.map(String).includes(currentYear)) el.filterYear.value = currentYear;
+  function renderShopFilter() {
+    if (!el.filterShop) return;
+    const currentShop = el.filterShop.value;
+    const shopCounts = new Map();
+    teas.forEach((t) => {
+      const s = String(t.shop || '').trim();
+      if (!s) return;
+      shopCounts.set(s, (shopCounts.get(s) || 0) + 1);
+    });
+    const sortedShops = [...shopCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'));
+    el.filterShop.innerHTML = '<option value="">全部店舖</option>' +
+      sortedShops.map(([s, cnt]) => `<option value="${escapeHtml(s)}">${escapeHtml(s)} (${cnt})</option>`).join('');
+    if (shopCounts.has(currentShop)) el.filterShop.value = currentShop;
+  }
+
+  function getLatestPurchaseDate(tea) {
+    if (Array.isArray(tea.purchases) && tea.purchases.length > 0) {
+      const dates = tea.purchases.map((p) => p.date || '').filter(Boolean).sort((a, b) => b.localeCompare(a));
+      if (dates.length > 0) return dates[0];
+    }
+    return tea.purchaseDate || '';
   }
 
   function getFilteredAndSortedTeas() {
     const query = el.searchInput.value.trim().toLowerCase();
-    const yearFilter = el.filterYear.value;
-    const sortBy = el.sortBy.value;
+    const shopFilter = el.filterShop ? el.filterShop.value : '';
+    const sortBy = (el.sortStock && el.sortStock.value) || (el.sortPurchase && el.sortPurchase.value) || 'updated-desc';
 
     const filtered = teas.filter((t) => {
       if (activeCategory && t.category !== activeCategory) return false;
+      if (handyFilterOnly && !t.handy) return false;
       if (activeStatFilter === 'instock' && (Number(t.weight) || 0) <= 0) return false;
       if (activeStatFilter === 'depleted' && (Number(t.weight) || 0) > 0) return false;
-      if (yearFilter && String(t.year) !== yearFilter) return false;
+      if (shopFilter && String(t.shop || '').trim() !== shopFilter) return false;
       if (query) {
         const haystack = [t.name, t.category, t.shop, t.notes, String(t.year || '')].join(' ').toLowerCase();
         if (!haystack.includes(query)) return false;
@@ -2089,9 +2181,12 @@
 
     filtered.sort((a, b) => {
       switch (sortBy) {
-        case 'date-desc': return (b.purchaseDate || '').localeCompare(a.purchaseDate || '');
-        case 'year-desc': return (Number(b.year) || 0) - (Number(a.year) || 0);
+        case 'brews-desc': return (b.diaries?.length || 0) - (a.diaries?.length || 0);
         case 'weight-asc': return (Number(a.weight) || 0) - (Number(b.weight) || 0);
+        case 'totalin-desc': return (Number(b.totalIn) || 0) - (Number(a.totalIn) || 0);
+        case 'date-desc': return getLatestPurchaseDate(b).localeCompare(getLatestPurchaseDate(a));
+        case 'purchases-desc': return (b.purchases?.length || 0) - (a.purchases?.length || 0);
+        case 'avgprice-desc': return (Number(b.avgPrice) || 0) - (Number(a.avgPrice) || 0);
         case 'price-desc': return (Number(b.price) || 0) - (Number(a.price) || 0);
         case 'updated-desc':
         default: return (b.updatedAt || 0) - (a.updatedAt || 0);
@@ -2101,6 +2196,9 @@
   }
 
   function renderTeaList() {
+    if (el.handyFilterBanner) {
+      el.handyFilterBanner.hidden = !handyFilterOnly;
+    }
     const list = getFilteredAndSortedTeas();
     if (list.length === 0) {
       el.teaGrid.innerHTML = '';
@@ -2126,8 +2224,7 @@
     const isDepleted = weight <= 0;
     const isLow = !isDepleted && ((tea.unit === 'g' && weight <= 15) || (tea.unit !== 'g' && weight <= 0.3));
     const formattedWeight = Number.isInteger(weight) ? weight : Number(weight.toFixed(2));
-    const brewStep = getBrewStep(tea.unit);
-    const brewLabel = `泡茶 -${brewStep.amount}${tea.unit}`;
+    const brewLabel = '泡茶';
     const weightClass = isDepleted ? 'is-zero' : (isLow ? 'is-low' : '');
 
     return `
@@ -2136,7 +2233,7 @@
           <div class="tea-badges">
             ${tea.category ? `<span class="badge badge-category">${escapeHtml(tea.category)}</span>` : ''}
             ${tea.year ? `<span class="badge badge-year">${escapeHtml(String(tea.year))} 年</span>` : ''}
-            ${tea.handy ? '<span class="badge" style="background:#EFF4EC;color:#4C6643;">隨手可取</span>' : ''}
+            ${tea.handy ? `<button type="button" class="badge badge-handy ${handyFilterOnly ? 'is-active' : ''}" data-action="filter-handy" data-id="${escapeHtml(tea.id)}" title="點擊篩選所有隨手可取茶品">隨手可取</button>` : ''}
             ${isDepleted ? '<span class="badge badge-depleted">已飲完</span>' : ''}
           </div>
           <div class="tea-card-actions">
@@ -2210,7 +2307,7 @@
     `;
   }
 
-  function openDetailModal(id) {
+  function openDetailModal(id, options = {}) {
     const tea = teas.find((t) => t.id === id);
     if (!tea) return;
 
@@ -2225,7 +2322,7 @@
     el.detailModalBody.innerHTML = `
       ${detailCover ? `<div class="detail-cover-banner"><img src="${escapeHtml(detailCover)}" alt="${escapeHtml(tea.name)}" /></div>` : ''}
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary" id="detail-brew-btn" ${tea.weight <= 0 ? 'disabled' : ''}>泡茶 -${step}${escapeHtml(tea.unit)}</button>
+        <button type="button" class="btn btn-primary" id="detail-brew-btn" ${tea.weight <= 0 ? 'disabled' : ''}>🍵 填寫沖泡紀錄</button>
         <button type="button" class="btn btn-ghost" id="detail-edit-btn">編輯茶葉資料</button>
       </div>
 
@@ -2262,7 +2359,7 @@
             <label for="diary-notes">口感筆記</label>
             <textarea id="diary-notes" rows="2" placeholder="記錄香氣、湯感與回甘表現⋯"></textarea>
           </div>
-          <button type="submit" class="btn btn-primary">儲存筆記並扣減份量</button>
+          <button type="submit" class="btn btn-primary">儲存沖泡紀錄</button>
         </form>
       </div>
 
@@ -2419,10 +2516,17 @@
       });
     });
 
-    document.getElementById('detail-brew-btn').addEventListener('click', () => {
-      quickBrew(tea.id);
-      openDetailModal(tea.id);
-    });
+    const focusDiaryForm = () => {
+      const form = document.getElementById('detail-diary-form');
+      const doseInput = document.getElementById('diary-dose');
+      if (form) {
+        form.classList.add('is-highlighted');
+        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => form.classList.remove('is-highlighted'), 2200);
+      }
+      if (doseInput) setTimeout(() => { doseInput.focus(); doseInput.select(); }, 250);
+    };
+    document.getElementById('detail-brew-btn').addEventListener('click', focusDiaryForm);
     document.getElementById('detail-edit-btn').addEventListener('click', () => {
       closeModal('detail-modal');
       openTeaModal(tea.id);
@@ -2456,6 +2560,9 @@
     });
 
     openModal('detail-modal');
+    if (options && options.focusBrewForm) {
+      setTimeout(focusDiaryForm, 120);
+    }
   }
 
   function getBrewStep(unit) {
@@ -3149,6 +3256,10 @@
     return null;
   }
 
+  function cleanGasUrl(rawUrl) {
+    return String(rawUrl || '').trim().replace(/\/macros\/u\/\d+\//, '/macros/');
+  }
+
   async function syncFromNotion(silent = false) {
     if (!syncConfig.gasUrl) {
       if (!silent) {
@@ -3165,9 +3276,10 @@
     }
 
     try {
-      const sep = syncConfig.gasUrl.includes('?') ? '&' : '?';
-      const url = `${syncConfig.gasUrl}${sep}pin=${encodeURIComponent(syncConfig.pin || '')}&action=pull`;
-      const res = await fetch(url);
+      const gasBase = cleanGasUrl(syncConfig.gasUrl);
+      const sep = gasBase.includes('?') ? '&' : '?';
+      const url = `${gasBase}${sep}pin=${encodeURIComponent(syncConfig.pin || '')}&action=pull`;
+      const res = await fetch(url, { redirect: 'follow', credentials: 'omit' });
       if (!res.ok) throw new Error(`連線失敗 (HTTP ${res.status})`);
       const data = await res.json();
       if (!data || !data.ok) throw new Error(data?.error || '同步失敗，請檢查 Code.gs 設定');
@@ -3340,8 +3452,10 @@
 
   async function pushBrewToNotion(tea, diary) {
     try {
-      await fetch(syncConfig.gasUrl, {
+      await fetch(cleanGasUrl(syncConfig.gasUrl), {
         method: 'POST',
+        redirect: 'follow',
+        credentials: 'omit',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           pin: syncConfig.pin || '',

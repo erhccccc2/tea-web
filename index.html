@@ -229,22 +229,32 @@
         />
       </div>
 
-      <div class="filter-controls">
+      <div class="filter-controls filter-controls-3col">
         <div class="select-wrap">
-          <label for="filter-year" class="sr-only">依年份篩選</label>
-          <select id="filter-year">
-            <option value="">全部年份</option>
+          <label for="filter-shop" class="sr-only">依購買店舖篩選</label>
+          <select id="filter-shop">
+            <option value="">全部店舖</option>
           </select>
         </div>
 
         <div class="select-wrap">
-          <label for="sort-by" class="sr-only">排序方式</label>
-          <select id="sort-by">
-            <option value="updated-desc">最近更新</option>
-            <option value="date-desc">購買時間（新至舊）</option>
-            <option value="year-desc">年份（新至舊）</option>
+          <label for="sort-stock" class="sr-only">存量與沖泡排序</label>
+          <select id="sort-stock">
+            <option value="">存量 / 沖泡</option>
+            <option value="brews-desc">沖泡次數（多至少）</option>
             <option value="weight-asc">剩餘份量（少至多）</option>
-            <option value="price-desc">價錢（高至低）</option>
+            <option value="totalin-desc">總進貨量（高至低）</option>
+          </select>
+        </div>
+
+        <div class="select-wrap">
+          <label for="sort-purchase" class="sr-only">購買與價格排序</label>
+          <select id="sort-purchase">
+            <option value="">購買 / 價格</option>
+            <option value="date-desc">購買時間（新至舊）</option>
+            <option value="purchases-desc">購買次數（多至少）</option>
+            <option value="avgprice-desc">平均單價（高至低）</option>
+            <option value="price-desc">購買價錢（高至低）</option>
           </select>
         </div>
       </div>
@@ -252,6 +262,7 @@
 
     <!-- 茶葉列表 -->
     <main id="tea-list-section">
+      <button type="button" class="handy-filter-banner" id="handy-filter-banner" hidden>✨ 目前篩選：隨手可取（點擊取消）</button>
       <div class="tea-grid" id="tea-grid"></div>
 
       <div class="empty-state" id="empty-state" hidden>

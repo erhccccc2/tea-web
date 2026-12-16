@@ -303,27 +303,36 @@ h1, h2, h3 {
 }
 
 .category-pills {
-  max-width: 540px;
+  max-width: 560px;
   margin: 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.cat-pill-row {
+  display: flex;
   justify-content: center;
-  gap: 9px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
 }
 
 .cat-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
+  gap: 5px;
+  padding: 6px 10px;
   border-radius: 999px;
   background-color: var(--bg-card);
   border: 1px solid var(--border-light);
   box-shadow: var(--shadow-card);
   color: var(--text-ink);
   font-family: var(--font-sans);
-  font-size: 0.84rem;
+  font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: all var(--transition);
 }
@@ -2045,4 +2054,93 @@ h1, h2, h3 {
   text-align: center;
   margin: 0 0 10px;
   letter-spacing: 0.04em;
+}
+
+/* v41：三欄等寬篩選排序、手機防折行、隨手可取按鈕與提示列 */
+@media (max-width: 400px) {
+  .cat-pill-row {
+    gap: 4px;
+  }
+  .cat-pill {
+    padding: 5px 7px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .cat-dot {
+    width: 7px;
+    height: 7px;
+  }
+}
+
+.toolbar {
+  flex-direction: column;
+  align-items: stretch;
+}
+.search-box {
+  flex: 1 1 auto;
+  width: 100%;
+}
+.filter-controls.filter-controls-3col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.filter-controls-3col .select-wrap {
+  min-width: 0;
+}
+.filter-controls-3col .select-wrap select {
+  width: 100%;
+  padding: 0 24px 0 10px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+@media (max-width: 480px) {
+  .filter-controls-3col .select-wrap select {
+    font-size: 12.5px;
+    padding: 0 20px 0 8px;
+  }
+}
+
+.badge-handy {
+  background: #EFF4EC;
+  color: #4C6643;
+  border: 1px solid #C8DAC0;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(76, 102, 67, 0.14);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.badge-handy:hover {
+  background: #E2ECD9;
+  transform: translateY(-1px);
+}
+.badge-handy.is-active {
+  background: #4C6643;
+  color: #FFFFFF;
+  border-color: #4C6643;
+}
+
+.handy-filter-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #C8DAC0;
+  background: #EFF4EC;
+  color: #3E5637;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+.handy-filter-banner:hover {
+  background: #E2ECD9;
+}
+
+.inline-diary-form.is-highlighted {
+  outline: 2px solid var(--accent-primary, #5C7A67);
+  outline-offset: 4px;
+  border-radius: 10px;
 }
