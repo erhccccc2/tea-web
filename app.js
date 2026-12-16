@@ -295,7 +295,7 @@
   let reportDrillMonth = null;
 
   let customAssets = { bgDataUrl: '', catSlots: {} };
-  let probedAssets = { bgImg: null, catUrls: {} };
+  let probedAssets = { bgImg: null, nightBgImg: null, catUrls: {} };
   let customBgImg = null;
   let lastAppliedCatSrc = '';
   let draftCoverDataUrl = '';
@@ -318,8 +318,14 @@
     hotspotCabinet: document.getElementById('hotspot-cabinet'),
     hotspotWindow: document.getElementById('hotspot-window'),
     hotspotTable: document.getElementById('hotspot-table'),
+    hotspotSofa: document.getElementById('hotspot-sofa'),
     hotspotChair: document.getElementById('hotspot-chair'),
     hotspotRug: document.getElementById('hotspot-rug'),
+    btnDayNight: document.getElementById('btn-scene-daynight'),
+    cabinetModal: document.getElementById('cabinet-modal'),
+    cabinetSearchInput: document.getElementById('cabinet-search-input'),
+    cabinetCatPills: document.getElementById('cabinet-cat-pills'),
+    cabinetTeaList: document.getElementById('cabinet-tea-list'),
     catActor: document.getElementById('cat-actor'),
     catMiniBubble: document.getElementById('cat-mini-bubble'),
     catImg: document.getElementById('cat-img'),
@@ -507,7 +513,7 @@
     scene.paperPattern = createPaperNoisePattern(scene.ctx);
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
-    const anchors = ['cabinet', 'brewing', 'window', 'swinging', 'rug'];
+    const anchors = ['window_gaze', 'window_read', 'sofa', 'brewing', 'swinging', 'rug', 'cabinet'];
     const initialSpot = anchors[Math.floor(Math.random() * anchors.length)];
     switchCatAnchor(initialSpot, false);
     requestAnimationFrame(animateScene);
@@ -587,6 +593,22 @@
   }
 
   function resolveCatImageUrl(slot, pose = 'standing') {
+    if (pose === 'window_gaze') {
+      if (customAssets.catSlots && customAssets.catSlots.window_gaze) return customAssets.catSlots.window_gaze;
+      if (probedAssets.catUrls.window_gaze) return probedAssets.catUrls.window_gaze;
+    }
+    if (pose === 'window_read') {
+      if (customAssets.catSlots && customAssets.catSlots.window_read) return customAssets.catSlots.window_read;
+      if (probedAssets.catUrls.window_read) return probedAssets.catUrls.window_read;
+      if (customAssets.catSlots && customAssets.catSlots.sitting) return customAssets.catSlots.sitting;
+      if (probedAssets.catUrls.sitting) return probedAssets.catUrls.sitting;
+    }
+    if (pose === 'sofa') {
+      if (customAssets.catSlots && customAssets.catSlots.sofa) return customAssets.catSlots.sofa;
+      if (probedAssets.catUrls.sofa) return probedAssets.catUrls.sofa;
+      if (customAssets.catSlots && customAssets.catSlots.sitting) return customAssets.catSlots.sitting;
+      if (probedAssets.catUrls.sitting) return probedAssets.catUrls.sitting;
+    }
     if (pose === 'brewing') {
       if (customAssets.catSlots && customAssets.catSlots.brewing) return customAssets.catSlots.brewing;
       if (probedAssets.catUrls.brewing) return probedAssets.catUrls.brewing;
@@ -632,7 +654,11 @@
     el.envStatusText.textContent = `${scene.locationLabel}・${todMap[tod]}・${wMap[wType]} ${temp}°C・${outfit.label}`;
     el.outfitStatusNote.textContent = `穿搭：${outfit.label}`;
     el.envStatusDot.style.backgroundColor = tod === 'night' ? '#D4B46A' : (wType === 'rain' ? '#6B8E9B' : '#7C9070');
-    el.nightWarmOverlay.hidden = !(tod === 'night' || tod === 'dusk');
+    const isNightView = tod === 'night' || tod === 'dusk';
+    el.nightWarmOverlay.hidden = !isNightView;
+    if (el.btnDayNight) {
+      el.btnDayNight.textContent = isNightView ? '🌙 夜間' : '☀️ 日間';
+    }
     if (el.catActor) el.catActor.setAttribute('data-tod', tod);
     syncCatVisuals();
     refreshCatPoseBubble();
@@ -682,38 +708,20 @@
   }
 
   const SPOT_CONFIG = {
-    cabinet:  { xPct: 27, yPct: 82, scale: 0.95, facingLeft: true,  pose: 'standing' },
-    brewing:  { xPct: 47, yPct: 75, scale: 0.88, facingLeft: false, pose: 'brewing' },
-    window:   { xPct: 41, yPct: 68, scale: 0.76, facingLeft: false, pose: 'standing' },
-    swinging: { xPct: 74, yPct: 69, scale: 0.80, facingLeft: true,  pose: 'sitting' },
-    rug:      { xPct: 34, yPct: 88, scale: 0.95, facingLeft: false, pose: 'sitting' }
+    window_gaze: { xPct: 41, yPct: 68, scale: 0.78, facingLeft: false, pose: 'window_gaze', bubble: '🌿 望窗沈思' },
+    window_read: { xPct: 51, yPct: 68, scale: 0.76, facingLeft: false, pose: 'window_read', bubble: '📖 窗邊閱讀中' },
+    sofa:        { xPct: 83, yPct: 75, scale: 0.85, facingLeft: false, pose: 'sofa',        bubble: '📚 梳化懶洋洋' },
+    brewing:     { xPct: 47, yPct: 75, scale: 0.88, facingLeft: false, pose: 'brewing',     bubble: '🍵 專心泡茶' },
+    swinging:    { xPct: 74, yPct: 69, scale: 0.80, facingLeft: true,  pose: 'sitting',     bubble: '💤 吊椅小憩' },
+    rug:         { xPct: 34, yPct: 88, scale: 0.95, facingLeft: false, pose: 'sitting',     bubble: '🐾 悠閒發呆' },
+    cabinet:     { xPct: 27, yPct: 82, scale: 0.95, facingLeft: true,  pose: 'standing',    bubble: '🔍 挑一款好茶' }
   };
-
-  function getWindowWeatherBubble() {
-    const tod = getEffectiveTimeOfDay();
-    const weather = getEffectiveWeather();
-    if (tod === 'night') return '🌙 夜色靜謐';
-    if (weather === 'rain') return '🌧️ 聽雨品茗';
-    if (weather === 'cloudy') return '☁️ 雲朵漫步';
-    return '☀️ 晴朗賞景';
-  }
 
   function refreshCatPoseBubble() {
     if (!el.catMiniBubble) return;
-    if (scene.cat.state === 'cabinet') {
-      el.catMiniBubble.textContent = '🍵 挑一款好茶吧...';
-      el.catMiniBubble.hidden = false;
-    } else if (scene.cat.state === 'brewing') {
-      el.catMiniBubble.textContent = '🍵 泡茶中';
-      el.catMiniBubble.hidden = false;
-    } else if (scene.cat.state === 'window') {
-      el.catMiniBubble.textContent = getWindowWeatherBubble();
-      el.catMiniBubble.hidden = false;
-    } else if (scene.cat.state === 'swinging') {
-      el.catMiniBubble.textContent = '💤 晃晃吊椅';
-      el.catMiniBubble.hidden = false;
-    } else if (scene.cat.state === 'rug') {
-      el.catMiniBubble.textContent = '🐾 靜候佳茗';
+    const cfg = SPOT_CONFIG[scene.cat.state];
+    if (cfg && cfg.bubble) {
+      el.catMiniBubble.textContent = cfg.bubble;
       el.catMiniBubble.hidden = false;
     } else {
       el.catMiniBubble.hidden = true;
@@ -730,7 +738,7 @@
     el.catActor.style.top = `${cfg.yPct}%`;
     el.catActor.style.setProperty('--cat-scale', String(cfg.scale));
 
-    el.catActor.classList.remove('is-cabinet', 'is-brewing', 'is-window', 'is-swinging', 'is-rug');
+    el.catActor.classList.remove('is-window_gaze', 'is-window_read', 'is-sofa', 'is-cabinet', 'is-brewing', 'is-window', 'is-swinging', 'is-rug');
     el.catActor.classList.add(`is-${spotName}`);
     el.catActor.classList.toggle('is-facing-left', Boolean(cfg.facingLeft));
 
@@ -793,12 +801,27 @@
     // 1. 動態窗外天空與天氣
     drawWindowSkyAndWeather(ctx, winX, winY, winW, winH, tod, weather);
 
-    // 2. 背景圖層：自訂上傳圖 > assets/tearoom-bg.png > 內建多層水彩茶室
-    const bgSource = customBgImg || probedAssets.bgImg;
+    // 2. 背景圖層：夜間優先 tearoom-night.png（無則套用深藍夜色濾鏡）；日間 tearoom-bg.png
+    const isNightScene = isNight || isDusk;
+    const nightSource = !customBgImg && isNightScene && probedAssets.nightBgImg ? probedAssets.nightBgImg : null;
+    const bgSource = nightSource || customBgImg || probedAssets.bgImg;
+
     if (bgSource) {
+      ctx.save();
+      if (isNightScene && !nightSource) {
+        ctx.filter = isNight
+          ? 'brightness(0.62) contrast(1.06) saturate(0.85) hue-rotate(8deg)'
+          : 'brightness(0.84) sepia(0.14) saturate(1.08)';
+      }
       drawCoverImage(ctx, bgSource, 0, 0, W, H);
+      ctx.restore();
     } else {
       drawHighDetailWatercolorRoom(ctx, W, H, winX, winY, winW, winH, tod, isNight, isDusk);
+    }
+
+    // 2b. 夜間窗外星空閃爍微光動畫
+    if (isNightScene) {
+      drawWindowTwinklingStars(ctx, W * 0.34, H * 0.14, W * 0.31, H * 0.36);
     }
 
     // 3. 功夫茶具水蒸氣（當貓咪在茶桌前沖泡時）
@@ -811,9 +834,9 @@
       drawSunbeams(ctx, W, H, winX, winY, winW, winH, tod);
     }
 
-    // 5. 夜晚環境微暗層（搭配 DOM 的 mix-blend-mode: soft-light 暖黃光暈）
-    if (isNight) {
-      ctx.fillStyle = 'rgba(20, 28, 45, 0.16)';
+    // 5. 夜晚環境深藍暮色微暗層（搭配 DOM 的暖黃光暈）
+    if (isNight && !nightSource) {
+      ctx.fillStyle = 'rgba(14, 22, 44, 0.28)';
       ctx.fillRect(0, 0, W, H);
     }
 
@@ -1071,6 +1094,28 @@
     ctx.restore();
   }
 
+  const WINDOW_STARS = Array.from({ length: 18 }, (_, i) => ({
+    rx: ((i * 37 + 13) % 90) / 100 + 0.05,
+    ry: ((i * 53 + 7) % 72) / 100 + 0.06,
+    phase: i * 1.15,
+    r: i % 3 === 0 ? 1.8 : 1.2
+  }));
+
+  function drawWindowTwinklingStars(ctx, wx, wy, ww, wh) {
+    ctx.save();
+    const t = Date.now() * 0.0022;
+    WINDOW_STARS.forEach((st) => {
+      const alpha = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(t + st.phase));
+      const sx = wx + st.rx * ww;
+      const sy = wy + st.ry * wh;
+      ctx.fillStyle = `rgba(255, 246, 205, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   function drawTeaSteam(ctx, potX, potY) {
     ctx.save();
     const t = Date.now() * 0.0012;
@@ -1292,6 +1337,126 @@
     openModal('oracle-modal');
   }
 
+
+  const POETIC_TEA_QUOTES = [
+    '「松風煮茗，竹影清心。」',
+    '「一壺春水，半盞閒雲。」',
+    '「茶煙輕颺落花風，靜聽歲月慢流。」',
+    '「清泉活火，得半日之浮生。」',
+    '「心隨茶氣靜，韻自古壺生。」'
+  ];
+
+  function openDirectTeaFortune(excludeId = '') {
+    const inStock = teas.filter((t) => (Number(t.weight) || 0) > 0);
+    if (inStock.length === 0) {
+      openTeaOracle();
+      return;
+    }
+    const candidates = inStock.length > 1 && excludeId ? inStock.filter((t) => t.id !== excludeId) : inStock;
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    const step = getBrewStep(picked.unit).amount;
+    const quote = POETIC_TEA_QUOTES[Math.floor(Math.random() * POETIC_TEA_QUOTES.length)];
+    const catColor = getCategoryColor(picked.category);
+    const coverSrc = picked.coverDataUrl || picked.coverUrl || '';
+
+    el.oracleSubtitle.textContent = '中央茶桌・古風今日茶籤';
+    el.oracleBody.innerHTML = `
+      <p class="oracle-poetic-quote">${escapeHtml(quote)}</p>
+      ${coverSrc ? `<div class="oracle-cover-banner"><img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(picked.name)}" /></div>` : ''}
+      <div class="oracle-ticket">
+        <div class="oracle-ticket-title">${escapeHtml(picked.name)}</div>
+        <div class="oracle-ticket-meta">
+          <span class="cat-dot-badge"><i style="background:${catColor}"></i>${escapeHtml(picked.category || '其他')}</span>
+          <span>${picked.year ? `${picked.year} 年` : '年份未記'}</span>
+          <span>·</span>
+          <span>剩餘 ${picked.weight} ${escapeHtml(picked.unit)}</span>
+        </div>
+        ${picked.notes ? `<p class="oracle-ticket-notes">${escapeHtml(picked.notes)}</p>` : ''}
+      </div>
+      <div class="oracle-ticket-actions">
+        <button type="button" class="btn btn-primary" id="btn-fortune-brew">🍵 就泡這款 (-${step}${escapeHtml(picked.unit)})</button>
+        <button type="button" class="btn btn-ghost" id="btn-fortune-reroll">🔄 換一籤</button>
+      </div>
+    `;
+
+    document.getElementById('btn-fortune-brew').addEventListener('click', () => {
+      closeModal('oracle-modal');
+      quickBrew(picked.id);
+    });
+    document.getElementById('btn-fortune-reroll').addEventListener('click', () => {
+      openDirectTeaFortune(picked.id);
+    });
+    openModal('oracle-modal');
+  }
+
+  let cabinetFilterCat = '';
+  function openCabinetModal() {
+    if (!el.cabinetModal) return;
+    cabinetFilterCat = '';
+    if (el.cabinetSearchInput) el.cabinetSearchInput.value = '';
+    renderCabinetModal();
+    openModal('cabinet-modal');
+  }
+
+  function renderCabinetModal() {
+    if (!el.cabinetCatPills || !el.cabinetTeaList) return;
+    const query = (el.cabinetSearchInput ? el.cabinetSearchInput.value : '').trim().toLowerCase();
+    const inStock = teas.filter((t) => (Number(t.weight) || 0) > 0);
+
+    el.cabinetCatPills.innerHTML = [
+      `<button type="button" class="cabinet-cat-pill ${cabinetFilterCat === '' ? 'is-active' : ''}" data-cab-cat="">全部 (${inStock.length})</button>`,
+      ...CATEGORY_META.map((c) => {
+        const cnt = inStock.filter((t) => t.category === c.name).length;
+        return `<button type="button" class="cabinet-cat-pill ${cabinetFilterCat === c.name ? 'is-active' : ''}" data-cab-cat="${escapeHtml(c.name)}"><i style="background:${c.color}"></i>${escapeHtml(c.name)} (${cnt})</button>`;
+      })
+    ].join('');
+
+    el.cabinetCatPills.querySelectorAll('.cabinet-cat-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cabinetFilterCat = btn.getAttribute('data-cab-cat') || '';
+        renderCabinetModal();
+      });
+    });
+
+    const filtered = inStock.filter((t) => {
+      if (cabinetFilterCat && t.category !== cabinetFilterCat) return false;
+      if (query) {
+        const hay = [t.name, t.category, t.shop, t.notes, String(t.year || '')].join(' ').toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      el.cabinetTeaList.innerHTML = '<p style="font-size:0.86rem;color:#94A3B8;margin:8px 0;">找不到符合條件的在庫茶品。</p>';
+      return;
+    }
+
+    el.cabinetTeaList.innerHTML = filtered.map((t) => {
+      const cover = t.coverDataUrl || t.coverUrl || '';
+      const catColor = getCategoryColor(t.category);
+      return `
+        <button type="button" class="cabinet-tea-item" data-cab-tea="${escapeHtml(t.id)}">
+          <div class="cabinet-tea-thumb">
+            ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(t.name)}" loading="lazy" />` : `<span class="tea-thumb-dot" style="background:${catColor}"></span>`}
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:600;font-size:0.9rem;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.name)}</div>
+            <div style="font-size:0.75rem;color:#64748B;margin-top:2px;">${escapeHtml(t.category || '其他')}${t.year ? ' · ' + t.year + '年' : ''} · 餘 ${t.weight}${escapeHtml(t.unit)}</div>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    el.cabinetTeaList.querySelectorAll('[data-cab-tea]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tid = btn.getAttribute('data-cab-tea');
+        closeModal('cabinet-modal');
+        openDetailModal(tid);
+      });
+    });
+  }
+
   // =========================================================
   // 3. 初始化、儲存、assets/ 探測、自訂上傳與事件綁定
   // =========================================================
@@ -1348,7 +1513,13 @@
     bgProbe.onload = () => { probedAssets.bgImg = bgProbe; };
     bgProbe.src = 'assets/tearoom-bg.png';
 
-    Object.keys(OUTFIT_SLOTS).forEach((slot) => {
+    const nightBgProbe = new Image();
+    nightBgProbe.onload = () => { probedAssets.nightBgImg = nightBgProbe; };
+    nightBgProbe.src = 'assets/tearoom-night.png';
+
+    const extraPoses = ['window_gaze', 'window_read', 'sofa'];
+    const allSlots = [...new Set([...Object.keys(OUTFIT_SLOTS), ...extraPoses])];
+    allSlots.forEach((slot) => {
       const url = `assets/cat_${slot}.png`;
       const img = new Image();
       img.onload = () => {
@@ -1573,21 +1744,45 @@
     el.catActor.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTeaOracle(); }
     });
+    if (el.btnDayNight) {
+      el.btnDayNight.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tod = getEffectiveTimeOfDay();
+        const nextMode = (tod === 'night' || tod === 'dusk') ? 'noon' : 'night';
+        scene.timeMode = nextMode;
+        if (el.timeModeGroup) {
+          el.timeModeGroup.querySelectorAll('.env-chip').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-time') === nextMode);
+          });
+        }
+        updateEnvStatusBadge();
+      });
+    }
+    if (el.cabinetSearchInput) {
+      el.cabinetSearchInput.addEventListener('input', renderCabinetModal);
+    }
+
     el.hotspotCabinet.addEventListener('click', (e) => {
       e.stopPropagation();
-      switchCatAnchor('cabinet', true);
-      setCatBubbleText('挑一款好茶吧～（點擊貓咪可隨機抽籤）');
+      openCabinetModal();
     });
     el.hotspotWindow.addEventListener('click', (e) => {
       e.stopPropagation();
-      switchCatAnchor('window', true);
-      setCatBubbleText('站在窗前看看外面的天色與風景～');
+      const nextWin = scene.cat.state === 'window_gaze' ? 'window_read' : 'window_gaze';
+      switchCatAnchor(nextWin, true);
+      setCatBubbleText(nextWin === 'window_gaze' ? '站在窗前靜靜望著窗外風景～' : '趴在窗台軟墊上翻閱茶書～');
     });
     el.hotspotTable.addEventListener('click', (e) => {
       e.stopPropagation();
-      triggerCatBrew();
-      setCatBubbleText('坐到茶桌前專心溫壺泡茶囉！');
+      openDirectTeaFortune();
     });
+    if (el.hotspotSofa) {
+      el.hotspotSofa.addEventListener('click', (e) => {
+        e.stopPropagation();
+        switchCatAnchor('sofa', true);
+        setCatBubbleText('仰躺在梳化上懶洋洋地看書～');
+      });
+    }
     el.hotspotChair.addEventListener('click', (e) => {
       e.stopPropagation();
       switchCatAnchor('swinging', true);
@@ -1660,12 +1855,12 @@
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
     });
-    [el.teaModal, el.notionWizardModal, el.notionSyncModal, el.oracleModal, el.detailModal].forEach((backdrop) => {
+    [el.teaModal, el.notionWizardModal, el.notionSyncModal, el.oracleModal, el.detailModal, el.cabinetModal].forEach((backdrop) => {
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(backdrop.id); });
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['tea-modal', 'notion-wizard-modal', 'notion-sync-modal', 'oracle-modal', 'detail-modal'].forEach(closeModal);
+        ['tea-modal', 'notion-wizard-modal', 'notion-sync-modal', 'oracle-modal', 'detail-modal', 'cabinet-modal'].forEach(closeModal);
         el.menuDrawer.hidden = true;
       }
     });
@@ -1697,7 +1892,7 @@
     const modal = document.getElementById(modalId);
     if (!modal) return;
     modal.hidden = true;
-    if ([el.teaModal, el.notionWizardModal, el.notionSyncModal, el.oracleModal, el.detailModal].every((m) => m.hidden)) {
+    if ([el.teaModal, el.notionWizardModal, el.notionSyncModal, el.oracleModal, el.detailModal, el.cabinetModal].every((m) => m.hidden)) {
       document.body.style.overflow = '';
     }
   }

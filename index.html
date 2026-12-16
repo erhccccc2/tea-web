@@ -75,10 +75,11 @@
           <div class="night-warm-overlay" id="night-warm-overlay" hidden></div>
 
           <!-- 透明家具點擊熱區 (Hotspots) -->
-          <button type="button" class="scene-hotspot" id="hotspot-cabinet" aria-label="左側茶葉櫃：切換貓咪到茶櫃前" title="點擊茶櫃切換貓咪駐足"></button>
-          <button type="button" class="scene-hotspot" id="hotspot-window" aria-label="後方窗台：切換貓咪賞景" title="點擊窗台切換貓咪賞景"></button>
-          <button type="button" class="scene-hotspot" id="hotspot-table" aria-label="中央茶桌：切換貓咪泡茶" title="點擊茶桌切換貓咪泡茶"></button>
-          <button type="button" class="scene-hotspot" id="hotspot-chair" aria-label="右側藤編吊椅：切換貓咪坐吊椅" title="點擊吊椅切換貓咪坐坐"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-cabinet" aria-label="左側茶葉櫃：開啟茶品庫總覽" title="點擊茶櫃開啟茶品庫總覽"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-window" aria-label="後方窗台：切換貓咪窗邊駐足" title="點擊窗台切換貓咪賞景／閱讀"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-table" aria-label="中央茶桌：抽取今日茶籤" title="點擊茶桌抽取今日茶籤"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-sofa" aria-label="右側布藝梳化：切換貓咪仰躺看書" title="點擊梳化切換貓咪仰躺看書"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-chair" aria-label="右側藤編吊椅：切換貓咪吊椅小憩" title="點擊吊椅切換貓咪小憩"></button>
           <button type="button" class="scene-hotspot" id="hotspot-rug" aria-label="前景地毯：切換貓咪坐地毯" title="點擊地毯切換貓咪坐下陪伴"></button>
 
           <!-- 茶貓角色層（4 大互動座標 + CSS transition + scale 景深 + 家具專屬動畫） -->
@@ -97,8 +98,9 @@
           <span id="env-status-text">載入天色與天氣中⋯</span>
         </button>
 
-        <!-- 右上角「－ / ＋」控制鈕（縮放視角） -->
+        <!-- 右上角日夜切換與「－ / ＋」控制鈕 -->
         <div class="scene-zoom-controls">
+          <button type="button" class="scene-ctrl-btn scene-daynight-btn" id="btn-scene-daynight" title="切換日間（08:00–17:00）／夜間（17:00–08:00）預覽" aria-label="切換日夜模式">☀️ 日間</button>
           <button type="button" class="scene-ctrl-btn" id="btn-scene-zoom-out" title="全景視角" aria-label="全景視角">−</button>
           <button type="button" class="scene-ctrl-btn" id="btn-scene-zoom-in" title="茶桌特寫" aria-label="茶桌特寫">＋</button>
         </div>
@@ -337,6 +339,31 @@
         </div>
       </div>
     </aside>
+  </div>
+
+    <!-- 茶品庫總覽彈卡（點擊左側原木茶櫃開啟） -->
+  <div class="modal-backdrop" id="cabinet-modal" role="dialog" aria-modal="true" aria-labelledby="cabinet-modal-title" hidden>
+    <div class="modal-panel modal-panel-lg cabinet-modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="cabinet-modal-title">茶品庫總覽</h2>
+          <p class="modal-subtitle" id="cabinet-modal-subtitle">宣紙藏茶錄・點擊任一茶品檢視詳情</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="cabinet-modal" aria-label="關閉視窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="cabinet-search-row">
+          <input type="search" id="cabinet-search-input" class="cabinet-search-input" placeholder="搜尋茶名、店舖、年份或筆記…" />
+        </div>
+        <div class="cabinet-cat-pills" id="cabinet-cat-pills"></div>
+        <div class="cabinet-tea-list" id="cabinet-tea-list"></div>
+      </div>
+    </div>
   </div>
 
   <!-- 「今天喝什麼茶？」互動抽籤彈窗 -->
