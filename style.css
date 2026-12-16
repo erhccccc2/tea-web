@@ -1725,3 +1725,23 @@ h1, h2, h3 {
   color: var(--text-ink);
   resize: vertical;
 }
+
+.sync-diagnostic-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 500;
+  border: 1px solid var(--border-light);
+  background-color: var(--bg-subtle);
+  color: var(--text-ink);
+}
+.sync-diagnostic-banner.is-ok {
+  background-color: #EFF4EC;
+  border-color: #7C9070;
+  color: #3B5232;
+}
+.sync-diagnostic-banner.is-error {
+  background-color: #FDF2F0;
+  border-color: #C55A44;
+  color: #9B3623;
+}

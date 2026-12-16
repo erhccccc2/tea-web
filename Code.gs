@@ -1,31 +1,62 @@
 /**
- * 茶室藏珍｜Notion 雙向同步橋樑 (Google Apps Script)
- * 請將下方 5 個設定值替換為您的 Notion Integration Token、三個資料庫 ID 與自訂安全 PIN 碼
+ * 茶室藏珍｜Notion 三表雙向同步橋樑 (Google Apps Script)
+ * 請將下方 CONFIG 的 5 個設定值替換為您的 Notion Integration Token、資料庫 ID 與自訂安全驗證碼 (PIN)
  */
 const CONFIG = {
   NOTION_TOKEN: 'secret_請替換為您的Notion_Token',
-  TEA_DB_ID: '請替換為茶葉主表_Database_ID',
-  PURCHASE_DB_ID: '請替換為購買記錄_Database_ID',
-  BREW_DB_ID: '請替換為沖泡日記_Database_ID',
+  TEA_DB_ID: '請替換為茶葉主表_32位_Database_ID',
+  PURCHASE_DB_ID: '請替換為購買記錄_32位_Database_ID',
+  BREW_DB_ID: '請替換為沖泡日記_32位_Database_ID',
   SYNC_PIN: '1234'
 };
 
 const NOTION_VERSION = '2022-06-28';
 
+function getCleanConfig() {
+  return {
+    token: String(CONFIG.NOTION_TOKEN || '').trim(),
+    teaDbId: cleanDatabaseId(CONFIG.TEA_DB_ID),
+    purchaseDbId: cleanDatabaseId(CONFIG.PURCHASE_DB_ID),
+    brewDbId: cleanDatabaseId(CONFIG.BREW_DB_ID),
+    pin: String(CONFIG.SYNC_PIN || '').trim()
+  };
+}
+
+function cleanDatabaseId(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.indexOf('請替換') !== -1) return '';
+  const match = s.match(/([a-f0-9]{32})/i);
+  if (match) return match[1];
+  return s.replace(/-/g, '');
+}
+
 function doGet(e) {
   try {
-    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin) : '';
-    if (pin !== CONFIG.SYNC_PIN) {
-      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤' });
+    const cfg = getCleanConfig();
+    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';
+
+    if (!cfg.pin || pin !== cfg.pin) {
+      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，請確認與 Code.gs 中的 SYNC_PIN 一致。' });
+    }
+    if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {
+      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入有效的 NOTION_TOKEN。' });
+    }
+    if (!cfg.teaDbId) {
+      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入茶葉主表資料庫 ID (TEA_DB_ID)。' });
     }
 
-    const masters = queryAllPages(CONFIG.TEA_DB_ID).map(formatTeaMasterPage);
-    const purchases = CONFIG.PURCHASE_DB_ID ? queryAllPages(CONFIG.PURCHASE_DB_ID).map(formatGenericPage) : [];
-    const diaries = CONFIG.BREW_DB_ID ? queryAllPages(CONFIG.BREW_DB_ID).map(formatGenericPage) : [];
+    const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);
+    const purchases = cfg.purchaseDbId ? queryAllPages(cfg.purchaseDbId, cfg.token).map(formatGenericPage) : [];
+    const diaries = cfg.brewDbId ? queryAllPages(cfg.brewDbId, cfg.token).map(formatGenericPage) : [];
 
     return jsonResponse({
       ok: true,
       syncedAt: new Date().toISOString(),
+      counts: {
+        masters: masters.length,
+        purchases: purchases.length,
+        diaries: diaries.length
+      },
       masters: masters,
       purchases: purchases,
       diaries: diaries
@@ -37,13 +68,22 @@ function doGet(e) {
 
 function doPost(e) {
   try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
-    if (String(body.pin || '') !== CONFIG.SYNC_PIN) {
-      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤' });
+    const cfg = getCleanConfig();
+    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const body = JSON.parse(rawBody);
+
+    if (!cfg.pin || String(body.pin || '').trim() !== cfg.pin) {
+      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，無法回寫 Notion。' });
+    }
+    if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {
+      return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定 NOTION_TOKEN。' });
     }
 
     if (body.action === 'add_brew') {
-      const created = createBrewDiaryPage(body);
+      if (!cfg.brewDbId) {
+        return jsonResponse({ ok: false, error: '尚未在 Code.gs 設定沖泡日記資料庫 ID (BREW_DB_ID)。' });
+      }
+      const created = createBrewDiaryPage(cfg.brewDbId, cfg.token, body);
       return jsonResponse({ ok: true, pageId: created.id });
     }
 
@@ -53,8 +93,8 @@ function doPost(e) {
   }
 }
 
-function queryAllPages(databaseId) {
-  if (!databaseId || databaseId.indexOf('請替換') !== -1) return [];
+function queryAllPages(databaseId, token) {
+  if (!databaseId) return [];
   const results = [];
   let hasMore = true;
   let startCursor = null;
@@ -63,7 +103,7 @@ function queryAllPages(databaseId) {
     const payload = { page_size: 100 };
     if (startCursor) payload.start_cursor = startCursor;
 
-    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload);
+    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload, token);
     if (Array.isArray(res.results)) {
       Array.prototype.push.apply(results, res.results);
     }
@@ -96,6 +136,7 @@ function formatGenericPage(page) {
 
   return {
     id: page.id,
+    createdTime: page.created_time || '',
     lastEditedTime: page.last_edited_time || '',
     relations: relations,
     properties: props
@@ -158,8 +199,8 @@ function extractPropValue(prop) {
   }
 }
 
-function createBrewDiaryPage(body) {
-  const db = notionFetch('/databases/' + CONFIG.BREW_DB_ID, 'get', null);
+function createBrewDiaryPage(brewDbId, token, body) {
+  const db = notionFetch('/databases/' + brewDbId, 'get', null, token);
   const schema = db.properties || {};
   const properties = {};
 
@@ -180,16 +221,16 @@ function createBrewDiaryPage(body) {
   });
 
   return notionFetch('/pages', 'post', {
-    parent: { database_id: CONFIG.BREW_DB_ID },
+    parent: { database_id: brewDbId },
     properties: properties
-  });
+  }, token);
 }
 
-function notionFetch(path, method, payload) {
+function notionFetch(path, method, payload, token) {
   const options = {
     method: method,
     headers: {
-      'Authorization': 'Bearer ' + CONFIG.NOTION_TOKEN,
+      'Authorization': 'Bearer ' + token,
       'Notion-Version': NOTION_VERSION,
       'Content-Type': 'application/json'
     },
@@ -198,11 +239,12 @@ function notionFetch(path, method, payload) {
   if (payload) options.payload = JSON.stringify(payload);
 
   const response = UrlFetchApp.fetch('https://api.notion.com/v1' + path, options);
-  const text = response.getContentText();
-  const data = JSON.parse(text);
-  if (response.getResponseCode() >= 400) {
-    throw new Error(data.message || ('Notion API Error: ' + response.getResponseCode()));
-  }
+  const code = response.getResponseCode();
+  const data = JSON.parse(response.getContentText() || '{}');
+
+  if (code === 401) throw new Error('Notion API 驗證失敗 (401)：請檢查 NOTION_TOKEN 是否正確。');
+  if (code === 404) throw new Error('找不到 Notion 資料庫 (404)：請確認 Database ID 正確，且已在該資料庫右上角「Connections」加入您的 Integration。');
+  if (code >= 400) throw new Error('Notion API 錯誤 (' + code + ')：' + (data.message || '未知錯誤'));
   return data;
 }
 
