@@ -1,6 +1,6 @@
 # 茶室藏珍｜個人茶葉庫存管理 PWA
 
-純原生 HTML5 + CSS3 + Canvas + Vanilla JavaScript 開發的單頁式漸進式網頁應用程式（PWA），採用現代清新水彩插畫風格，資料完全儲存於本機瀏覽器 `localStorage`，可雙擊 `index.html` 直接使用，或部署至任何靜態網站託管服務安裝為手機／桌面 App。
+純原生 HTML5 + CSS3 + Canvas + Vanilla JavaScript 開發的單頁式漸進式網頁應用程式（PWA），整合 Google Apps Script 橋樑實現 **Notion 三表即時雙向同步**、**12 個專屬茶類智慧模糊歸類**、**實拍封面圖自動快取**，以及 **5 大定點貓咪互動茶室**。
 
 ---
 
@@ -8,59 +8,67 @@
 
 ```text
 tea-inventory-pwa/
-├── index.html          # 主頁面、語意化結構與彈窗（新增/詳情/抽籤/Notion三表精靈）
-├── style.css           # 霧藍白卡片層次、兩行分類膠囊、CSS 貓咪漫步動畫與 RWD
-├── app.js              # 水彩茶室場景、Open-Meteo 天氣換裝、Notion 三表關聯匯入與 CRUD
+├── index.html          # 主頁面、語意化結構與彈窗（同步設定/新增/詳情/抽籤/CSV精靈）
+├── style.css           # 霧藍白卡片層次、12 類膠囊、貓咪局部微動與 RWD
+├── app.js              # 水彩茶室、天氣穿搭、Notion API 雙向同步、模糊歸類與封面壓縮快取
+├── Code.gs             # Google Apps Script 橋樑腳本（支援分頁、封面讀取與泡茶回寫）
 ├── manifest.json       # PWA 安裝設定檔
-├── service-worker.js   # 離線快取 Service Worker（支援離線瀏覽與安裝）
+├── service-worker.js   # 離線快取 Service Worker（目前版本：tea-inventory-v16）
 ├── icon.svg            # 向量應用程式圖示
-├── assets/             # 自訂水彩圖檔放置區（未放入時自動啟用內建水彩備用插畫）
+├── assets/             # 自訂水彩圖檔放置區
 │   └── README.txt      # 預設圖檔命名對照說明
-└── README.md           # 專案說明文件
+└── README.md           # 專案與 Notion 雙向同步教學文件
 ```
 
 ---
 
-## 核心功能特色
+## 一、Notion API 即時雙向同步設定教學（Google Apps Script 橋樑）
 
-1. **動態水彩茶室與天氣穿搭系統**：
-   - 支援在 `assets/` 放入水彩背景 `tearoom-bg.png` 與透明去背貓咪立繪，或於左側選單一鍵上傳自訂圖片；若無外部圖檔則自動以內建多層手繪水彩 Canvas 渲染。
-   - 串接免金鑰 **Open-Meteo Weather API**（預設香港，可點擊定位更新）與裝置時間，動態切換日出、正午、黃昏、夜晚光影（夜晚自動套用 `mix-blend-mode: soft-light` 暖黃光暈）與晴／陰／雨特效。
-   - **氣溫與時段自動換裝**：
-     - 日間（10:00–21:59）：`≤10°C`（`cat_winter.png`）、`11–20°C`（依每日 10:00 種子於 `cat_default.png` / `cat_sherlock.png` / `cat_wizard.png` 隨機切換）、`21–30°C`（`cat_zen.png`）、`>30°C`（`cat_summer.png` 納涼大葵扇）。
-     - 夜間（22:00–09:59）：`≥26°C`（`cat_pajama_summer.png`）、`≤25.9°C`（`cat_pajama.png`）。
-   - **「今天喝什麼茶？」互動抽籤**：點擊茶貓或氣泡後，從尚有庫存的茶類中推薦 3 種茶類，茶貓隨即漫步至左側茶櫃隨機抽出今日茶籤。
+1. **建立 Notion Integration 與取得 Token**：
+   - 前往 [Notion Integrations](https://www.notion.so/my-integrations) 建立一個新的 Internal Integration，複製 `Internal Integration Token`（`secret_...`）。
+   - 分別開啟您的三個 Notion 資料庫（茶葉主表、購買記錄、沖泡日記），點擊右上角 `••• → Connections`，將剛建立的 Integration 加入連線。
+   - 從瀏覽器網址列取得三個資料庫的 Database ID（網址中 `notion.so/` 後方、`?v=` 前方的 32 位英數字串）。
 
-2. **Notion 三表關聯 CSV 無痛匯入精靈**：
-   - 支援完整解析含引號、逗號、換行與 UTF-8 BOM 的 Notion 匯出 CSV。
-   - 自動清理 Notion 關聯頁面連結括號（例如 `鳳凰單叢 (https://www.notion.so/xxxx)` 自動轉為 `鳳凰單叢`）。
-   - 依序匯入 **1. 茶葉主表** → **2. 購買記錄（自動累加份量與金額）** → **3. 沖泡日記（可選自動扣減歷史投茶量，並同步月度飲茶報告）**。
+2. **部署 Google Apps Script (`Code.gs`)**：
+   - 前往 [script.google.com](https://script.google.com/) 建立新專案，將壓縮包內的 `Code.gs`（或 App 設定視窗內建的程式碼）完整貼入編輯器。
+   - 修改頂部 `CONFIG` 區塊的 5 個參數：
+     - `NOTION_TOKEN`：貼上您的 Notion Integration Token
+     - `TEA_DB_ID`：茶葉主表 Database ID
+     - `PURCHASE_DB_ID`：購買記錄 Database ID
+     - `BREW_DB_ID`：沖泡日記 Database ID
+     - `SYNC_PIN`：自訂一組安全驗證碼（例如 `1234`）
+   - 點擊右上角 **「部署 → 新增部署作業 → 網頁應用程式 (Web app)」**：
+     - 執行身分：**我**
+     - 誰可以存取：**所有人**
+   - 授權並完成部署後，複製取得的 **Web App URL**（`https://script.google.com/macros/s/.../exec`）。
 
-3. **庫存管理與數據視覺化**：
-   - 兩行置中茶類膠囊篩選列、12 個月竹綠色飲茶報告柱狀圖（支援切換年份）、底部四格核心數據卡。
-   - 每款茶品均支援一鍵「泡茶 -5g」（附 4.5 秒復原提示）、點擊開啟購買明細與沖泡日記時間軸，以及完整 JSON 匯出／還原備份。
-
----
-
-## 本機執行與自訂 `assets/` 圖檔
-
-1. 解壓縮本 ZIP 檔案。
-2. 如欲使用自己的手繪／AI 去背水彩圖檔，請將圖片依下列檔名放入 `assets/` 資料夾（或於網頁左上角 `≡` 選單直接上傳）：
-   - `assets/tearoom-bg.png`（茶室背景）
-   - `assets/cat_default.png`（日常外套，亦用於頂部圓形頭像）
-   - `assets/cat_sherlock.png`（福爾摩斯偵探）
-   - `assets/cat_wizard.png`（學院長袍）
-   - `assets/cat_zen.png`（清新禪師）
-   - `assets/cat_winter.png`（冬裝冷帽頸巾）
-   - `assets/cat_summer.png`（納涼大葵扇）
-   - `assets/cat_pajama.png`（毛絨睡衣）
-   - `assets/cat_pajama_summer.png`（純棉夏季睡衣）
-3. 直接雙擊 `index.html` 即可在瀏覽器離線執行；若需啟用 PWA 安裝與 Service Worker 快取，請使用本地伺服器（如 `npx serve` 或 `python3 -m http.server`）或上傳至 HTTPS 空間。
+3. **在茶貓 App 啟用雙向同步**：
+   - 點擊左上角 `≡` 選單 → **「🔄 Notion API 即時同步設定」**，貼上 Web App URL 與安全驗證碼 (PIN)。
+   - 可依需求勾選「每次開啟 App 時自動同步」與「點擊『泡茶 -5g』時自動回寫 Notion 沖泡日記」。
+   - 若您的 Notion 欄位名稱較特別，可展開「⚙️ 自訂 Notion 欄位名稱對照」自由增減關鍵字（以逗號分隔）。
+   - 支援自動處理超過 100 筆資料的分頁（`has_more`）、自動抓取 Notion 頁面封面圖（`page.cover`）並透過離屏 Canvas 壓縮快取於本機以防連結過期。
 
 ---
 
-## 免費部署至手機（PWA 安裝）
+## 二、12 個專屬茶類與智慧模糊歸類對照
 
-- **Netlify Drop**：前往 [app.netlify.com/drop](https://app.netlify.com/drop)，將整個解壓縮後的資料夾拖曳上傳即可獲得 HTTPS 網址。
-- **GitHub Pages**：將所有檔案推送至 GitHub Repository 並於 `Settings → Pages` 啟用靜態部署。
-- **加入主畫面**：於 iOS Safari 點擊「分享 → 加入主畫面」，或於 Android Chrome 點擊「安裝應用程式」即可全螢幕獨立使用。
+系統會依序顯示以下 12 個茶類膠囊，並在讀取 Notion 資料時自動進行關鍵字模糊歸類（同時於詳情頁保留原始品種名稱）：
+
+- **福白**（`#90CDF4`）：福白、福鼎白茶、白毫銀針、白牡丹、貢眉、壽眉
+- **雲白**（`#A3BFFA`）：雲白、雲南白茶、月光白
+- **烏龍茶系**（`#F6AD55`）：烏龍茶系、烏龍、青茶、鐵觀音、高山茶、凍頂、東方美人、包種
+- **鳳凰單欉**（`#ED8936`）：鳳凰單欉、鳳凰單叢、單欉、單叢、凤凰单丛
+- **岩茶**（`#DD6B20`）：岩茶、武夷岩茶、水仙、肉桂、大紅袍
+- **紅茶**（`#FEB2B2`）：紅茶、正山小種、金駿眉、祁門、滇紅、英紅、日月潭、阿薩姆、大吉嶺
+- **熟茶**（`#C05621`）：熟茶、熟普、普洱熟茶、黑茶、六堡、安化、茯磚、老茶頭、柑普、小青柑
+- **黃茶**（`#F6E05E`）：黃茶、君山銀針、蒙頂黃芽、霍山黃芽
+- **綠茶**（`#68D391`）：綠茶、龍井、碧螺春、毛峰、瓜片、猴魁、抹茶、煎茶、玉露
+- **樣品**（`#FBB6CE`）：樣品、茶樣、試飲
+- **生茶**（`#9AE6B4`）：生茶、生普、普洱生茶、普洱茶
+- **其他**（`#CBD5E0`）：其餘未命中上述關鍵字之品項
+
+---
+
+## 三、部署至手機（PWA 安裝）
+
+將整個資料夾拖曳至 [Netlify Drop](https://app.netlify.com/drop) 或推送至 GitHub Pages 即可取得 HTTPS 網址，於 iOS Safari「加入主畫面」或 Android Chrome「安裝應用程式」即可全螢幕使用。

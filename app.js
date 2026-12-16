@@ -6,14 +6,69 @@
   const ASSETS_KEY = 'tea_custom_assets_v2';
   const DEFAULT_COORDS = { lat: 22.3193, lon: 114.1694, label: '香港（預設）' };
 
+  const SYNC_CONFIG_KEY = 'tea_notion_sync_v1';
+
   const CATEGORY_META = [
-    { name: '綠茶', color: '#48BB78' },
-    { name: '白茶', color: '#CBD5E0' },
-    { name: '黃茶', color: '#ECC94B' },
-    { name: '青茶／烏龍', color: '#4FD1C5' },
-    { name: '紅茶', color: '#ED8936' },
-    { name: '黑茶／普洱', color: '#805AD5' }
+    { name: '福白', color: '#90CDF4' },
+    { name: '雲白', color: '#A3BFFA' },
+    { name: '烏龍茶系', color: '#F6AD55' },
+    { name: '鳳凰單欉', color: '#ED8936' },
+    { name: '岩茶', color: '#DD6B20' },
+    { name: '紅茶', color: '#FEB2B2' },
+    { name: '熟茶', color: '#C05621' },
+    { name: '黃茶', color: '#F6E05E' },
+    { name: '綠茶', color: '#68D391' },
+    { name: '樣品', color: '#FBB6CE' },
+    { name: '生茶', color: '#9AE6B4' },
+    { name: '其他', color: '#CBD5E0' }
   ];
+
+  const CATEGORY_RULES = [
+    { name: '福白', keywords: ['福白', '福鼎白茶', '白毫銀針', '白牡丹', '貢眉', '壽眉'] },
+    { name: '雲白', keywords: ['雲白', '雲南白茶', '月光白'] },
+    { name: '鳳凰單欉', keywords: ['鳳凰單欉', '鳳凰單叢', '單欉', '單叢', '凤凰单丛'] },
+    { name: '岩茶', keywords: ['岩茶', '武夷岩茶', '水仙', '肉桂', '大紅袍'] },
+    { name: '烏龍茶系', keywords: ['烏龍茶系', '烏龍', '青茶', '鐵觀音', '高山茶', '凍頂', '東方美人', '包種'] },
+    { name: '紅茶', keywords: ['紅茶', '正山小種', '金駿眉', '祁門', '滇紅', '英紅', '日月潭', '阿薩姆', '大吉嶺'] },
+    { name: '熟茶', keywords: ['熟茶', '熟普', '普洱熟茶', '黑茶', '六堡', '安化', '茯磚', '老茶頭', '柑普', '小青柑'] },
+    { name: '生茶', keywords: ['生茶', '生普', '普洱生茶', '普洱茶'] },
+    { name: '黃茶', keywords: ['黃茶', '君山銀針', '蒙頂黃芽', '霍山黃芽'] },
+    { name: '綠茶', keywords: ['綠茶', '龍井', '碧螺春', '毛峰', '瓜片', '猴魁', '抹茶', '煎茶', '玉露'] },
+    { name: '樣品', keywords: ['樣品', '茶樣', '試飲'] }
+  ];
+
+  const DEFAULT_SYNC_MAPPING = {
+    name: 'Name,名稱,茶名,茶葉名稱',
+    category: 'Type,分類,茶類,品種',
+    year: 'Year,年份,產年',
+    notes: 'Notes,備註,筆記,簡介',
+    tea: 'Tea,茶葉,關聯茶葉,茶葉名稱,品名',
+    date: 'Date,日期,購買時間,購買日期,沖泡日期',
+    shop: 'Shop,店舖,購買店舖,來源,商店',
+    weight: 'Weight,份量,購買份量,重量,克數,投茶量',
+    price: 'Price,價錢,價格,金額',
+    temp: 'Temp,水溫,溫度',
+    time: 'Time,時間,沖泡時間,出湯時間'
+  };
+
+  function fuzzyNormalizeCategory(raw) {
+    const val = String(raw || '').trim();
+    if (!val) return '其他';
+    const exact = CATEGORY_META.find((c) => c.name === val);
+    if (exact) return exact.name;
+    for (let i = 0; i < CATEGORY_RULES.length; i++) {
+      const rule = CATEGORY_RULES[i];
+      if (rule.keywords.some((kw) => val.includes(kw))) {
+        return rule.name;
+      }
+    }
+    return '其他';
+  }
+
+  function getCategoryColor(catName) {
+    const found = CATEGORY_META.find((c) => c.name === catName);
+    return found ? found.color : '#CBD5E0';
+  }
 
   const OUTFIT_SLOTS = {
     default: {
@@ -157,7 +212,8 @@
     {
       id: 'demo-1',
       name: '福鼎荒野老壽眉（茶餅）',
-      category: '白茶',
+      category: '福白',
+      rawCategory: '福鼎老白茶壽眉',
       year: 2019,
       purchaseDate: '2026-01-18',
       shop: '上環文華茶莊',
@@ -175,7 +231,8 @@
     {
       id: 'demo-2',
       name: '鳳凰單叢・鴨屎香',
-      category: '青茶／烏龍',
+      category: '鳳凰單欉',
+      rawCategory: '鳳凰單叢・鴨屎香',
       year: 2024,
       purchaseDate: '2026-02-05',
       shop: '九龍城潮州茶室',
@@ -191,6 +248,7 @@
       id: 'demo-3',
       name: '西湖明前龍井',
       category: '綠茶',
+      rawCategory: '西湖明前龍井',
       year: 2025,
       purchaseDate: '2026-04-12',
       shop: '中環茗茶軒',
@@ -205,7 +263,8 @@
     {
       id: 'demo-4',
       name: '雲南勐海宮廷熟普',
-      category: '黑茶／普洱',
+      category: '熟茶',
+      rawCategory: '雲南勐海宮廷熟普',
       year: 2018,
       purchaseDate: '2026-03-20',
       shop: '灣仔老茶行',
@@ -229,6 +288,8 @@
   let probedAssets = { bgImg: null, catUrls: {} };
   let customBgImg = null;
   let lastAppliedCatSrc = '';
+  let draftCoverDataUrl = '';
+  let syncConfig = { gasUrl: '', pin: '', autoPull: false, autoPush: false, lastSyncedAt: '', mapping: { ...DEFAULT_SYNC_MAPPING } };
 
   let wizardState = {
     step: 'master',
@@ -286,7 +347,24 @@
     btnOpenMenu: document.getElementById('btn-open-menu'),
     btnCloseMenu: document.getElementById('btn-close-menu'),
     menuDrawer: document.getElementById('menu-drawer'),
+    menuNotionSync: document.getElementById('menu-notion-sync'),
+    menuSyncNow: document.getElementById('menu-sync-now'),
+    syncStatusNote: document.getElementById('sync-status-note'),
     menuNotionWizard: document.getElementById('menu-notion-wizard'),
+    notionSyncModal: document.getElementById('notion-sync-modal'),
+    syncGasUrl: document.getElementById('sync-gas-url'),
+    syncPin: document.getElementById('sync-pin'),
+    syncAutoPull: document.getElementById('sync-auto-pull'),
+    syncAutoPush: document.getElementById('sync-auto-push'),
+    btnSaveSync: document.getElementById('btn-save-sync'),
+    btnSyncNow: document.getElementById('btn-sync-now'),
+    codeGsPreview: document.getElementById('code-gs-preview'),
+    btnCopyCodeGs: document.getElementById('btn-copy-codegs'),
+    teaCoverInput: document.getElementById('tea-cover-input'),
+    btnChooseCover: document.getElementById('btn-choose-cover'),
+    btnClearCover: document.getElementById('btn-clear-cover'),
+    teaCoverPreviewWrap: document.getElementById('tea-cover-preview-wrap'),
+    teaCoverPreview: document.getElementById('tea-cover-preview'),
     menuExportJson: document.getElementById('menu-export-json'),
     menuImportJson: document.getElementById('menu-import-json'),
     menuLoadDemo: document.getElementById('menu-load-demo'),
@@ -1130,7 +1208,7 @@
       return;
     }
 
-    const availableCategories = [...new Set(inStockTeas.map((t) => t.category || '其他茶品'))];
+    const availableCategories = CATEGORY_META.map((m) => m.name).filter((name) => inStockTeas.some((t) => fuzzyNormalizeCategory(t.category) === name));
     const shuffled = availableCategories.sort(() => Math.random() - 0.5).slice(0, 3);
 
     el.oracleSubtitle.textContent = '從目前尚有庫存的茶類中隨機推薦';
@@ -1138,7 +1216,7 @@
       <p class="oracle-prompt">「今天想喝什麼茶呢？」</p>
       <div class="oracle-choices">
         ${shuffled.map((cat) => {
-          const count = inStockTeas.filter((t) => (t.category || '其他茶品') === cat).length;
+          const count = inStockTeas.filter((t) => fuzzyNormalizeCategory(t.category) === cat).length;
           return `
             <button type="button" class="oracle-choice-btn" data-oracle-cat="${escapeHtml(cat)}">
               <span>${escapeHtml(cat)}</span>
@@ -1161,7 +1239,7 @@
   }
 
   function showOracleResult(category, excludeId = '') {
-    const pool = teas.filter((t) => (Number(t.weight) || 0) > 0 && (t.category || '其他茶品') === category);
+    const pool = teas.filter((t) => (Number(t.weight) || 0) > 0 && fuzzyNormalizeCategory(t.category) === category);
     if (pool.length === 0) return;
 
     const candidates = pool.length > 1 && excludeId ? pool.filter((t) => t.id !== excludeId) : pool;
@@ -1169,7 +1247,9 @@
     const step = getBrewStep(picked.unit).amount;
 
     el.oracleSubtitle.textContent = `茶貓從「${category}」茶櫃為您取出`;
+    const coverSrc = picked.coverDataUrl || picked.coverUrl || '';
     el.oracleBody.innerHTML = `
+      ${coverSrc ? `<div class="oracle-cover-banner"><img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(picked.name)}" /></div>` : ''}
       <div class="oracle-ticket">
         <div class="oracle-ticket-title">${escapeHtml(picked.name)}</div>
         <div class="oracle-ticket-meta">
@@ -1199,6 +1279,7 @@
   // =========================================================
   function init() {
     loadFromStorage();
+    loadSyncConfig();
     loadCustomAssets();
     probeDefaultAssets();
     bindCatImgFallback();
@@ -1207,6 +1288,9 @@
     initCanvas();
     renderAll();
     registerServiceWorker();
+    if (syncConfig.autoPull && syncConfig.gasUrl) {
+      syncFromNotion(true);
+    }
   }
 
   function registerServiceWorker() {
@@ -1341,10 +1425,13 @@
   }
 
   function normalizeTeaRecord(item) {
+    const rawCat = String(item.rawCategory || item.category || '').trim();
     return {
       id: item.id || generateId(),
+      notionId: String(item.notionId || '').trim(),
       name: String(item.name || '').trim(),
-      category: String(item.category || '').trim(),
+      rawCategory: rawCat,
+      category: fuzzyNormalizeCategory(rawCat || item.category),
       year: item.year ? Number(item.year) || '' : '',
       purchaseDate: String(item.purchaseDate || '').trim(),
       shop: String(item.shop || '').trim(),
@@ -1352,6 +1439,8 @@
       unit: ['g', '兩', '餅'].includes(item.unit) ? item.unit : 'g',
       price: item.price !== '' && item.price !== null && item.price !== undefined ? Math.max(0, Number(item.price) || 0) : 0,
       notes: String(item.notes || '').trim(),
+      coverUrl: String(item.coverUrl || '').trim(),
+      coverDataUrl: String(item.coverDataUrl || '').trim(),
       purchases: Array.isArray(item.purchases) ? item.purchases : [],
       diaries: Array.isArray(item.diaries) ? item.diaries : [],
       updatedAt: Number(item.updatedAt) || Date.now()
@@ -1368,6 +1457,18 @@
     el.btnCloseMenu.addEventListener('click', () => { el.menuDrawer.hidden = true; });
     el.menuDrawer.addEventListener('click', (e) => { if (e.target === el.menuDrawer) el.menuDrawer.hidden = true; });
 
+    el.menuNotionSync.addEventListener('click', () => { el.menuDrawer.hidden = true; openNotionSyncModal(); });
+    el.menuSyncNow.addEventListener('click', () => { el.menuDrawer.hidden = true; syncFromNotion(false); });
+    el.btnSaveSync.addEventListener('click', saveSyncSettingsFromUI);
+    el.btnSyncNow.addEventListener('click', () => { saveSyncSettingsFromUI(true); syncFromNotion(false); });
+    el.btnCopyCodeGs.addEventListener('click', copyCodeGsToClipboard);
+    el.btnChooseCover.addEventListener('click', () => { el.teaCoverInput.value = ''; el.teaCoverInput.click(); });
+    el.btnClearCover.addEventListener('click', () => {
+      draftCoverDataUrl = '';
+      el.teaCoverPreviewWrap.hidden = true;
+      el.btnClearCover.hidden = true;
+    });
+    el.teaCoverInput.addEventListener('change', handleManualCoverUpload);
     el.menuNotionWizard.addEventListener('click', () => { el.menuDrawer.hidden = true; openNotionWizard(); });
     el.menuExportJson.addEventListener('click', () => { el.menuDrawer.hidden = true; exportJsonBackup(); });
     el.menuImportJson.addEventListener('click', () => {
@@ -1513,12 +1614,12 @@
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
     });
-    [el.teaModal, el.notionWizardModal, el.oracleModal, el.detailModal].forEach((backdrop) => {
+    [el.teaModal, el.notionWizardModal, el.notionSyncModal, el.oracleModal, el.detailModal].forEach((backdrop) => {
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(backdrop.id); });
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['tea-modal', 'notion-wizard-modal', 'oracle-modal', 'detail-modal'].forEach(closeModal);
+        ['tea-modal', 'notion-wizard-modal', 'notion-sync-modal', 'oracle-modal', 'detail-modal'].forEach(closeModal);
         el.menuDrawer.hidden = true;
       }
     });
@@ -1550,7 +1651,7 @@
     const modal = document.getElementById(modalId);
     if (!modal) return;
     modal.hidden = true;
-    if ([el.teaModal, el.notionWizardModal, el.oracleModal, el.detailModal].every((m) => m.hidden)) {
+    if ([el.teaModal, el.notionWizardModal, el.notionSyncModal, el.oracleModal, el.detailModal].every((m) => m.hidden)) {
       document.body.style.overflow = '';
     }
   }
@@ -1726,7 +1827,17 @@
           </div>
         </div>
 
-        <h3 class="tea-title">${escapeHtml(tea.name)}</h3>
+        <div class="tea-card-main-row">
+          <div class="tea-thumb-box">
+            ${(tea.coverDataUrl || tea.coverUrl)
+              ? `<img src="${escapeHtml(tea.coverDataUrl || tea.coverUrl)}" alt="${escapeHtml(tea.name)}" loading="lazy" />`
+              : `<span class="tea-thumb-dot" style="background-color: ${getCategoryColor(tea.category)}"></span>`}
+          </div>
+          <div class="tea-card-info-col">
+            <h3 class="tea-title">${escapeHtml(tea.name)}</h3>
+            ${tea.rawCategory && tea.rawCategory !== tea.category ? `<div style="font-size:0.74rem;color:#64748B;margin-top:2px;">原品種：${escapeHtml(tea.rawCategory)}</div>` : ''}
+          </div>
+        </div>
 
         <div class="tea-meta-list">
           <div class="tea-meta-item">
@@ -1772,9 +1883,11 @@
     const step = getBrewStep(tea.unit).amount;
 
     el.detailModalTitle.textContent = tea.name;
-    el.detailModalSubtitle.textContent = `${tea.category || '未分類'} · ${tea.year ? tea.year + ' 年' : '年份未記'} · 剩餘 ${tea.weight} ${tea.unit}`;
+    el.detailModalSubtitle.textContent = `${tea.category || '其他'}${tea.rawCategory && tea.rawCategory !== tea.category ? '（' + tea.rawCategory + '）' : ''} · ${tea.year ? tea.year + ' 年' : '年份未記'} · 剩餘 ${tea.weight} ${tea.unit}`;
 
+    const detailCover = tea.coverDataUrl || tea.coverUrl || '';
     el.detailModalBody.innerHTML = `
+      ${detailCover ? `<div class="detail-cover-banner"><img src="${escapeHtml(detailCover)}" alt="${escapeHtml(tea.name)}" /></div>` : ''}
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary" id="detail-brew-btn" ${tea.weight <= 0 ? 'disabled' : ''}>泡茶 -${step}${escapeHtml(tea.unit)}</button>
         <button type="button" class="btn btn-ghost" id="detail-edit-btn">編輯茶葉資料</button>
@@ -1869,6 +1982,9 @@
       saveToStorage();
       renderAll();
       triggerCatBrew(target.name);
+      if (syncConfig.autoPush && syncConfig.gasUrl) {
+        pushBrewToNotion(target, { date, dose, temp, time, notes });
+      }
       openDetailModal(tea.id);
       showToast('已新增沖泡日記並更新庫存。');
     });
@@ -1897,6 +2013,9 @@
     renderAll();
 
     triggerCatBrew(tea.name);
+    if (syncConfig.autoPush && syncConfig.gasUrl) {
+      pushBrewToNotion(tea, { date: new Date().toISOString().slice(0, 10), dose: step, notes: 'App 快速泡茶紀錄' });
+    }
 
     showToast(`已沖泡「${tea.name}」，剩餘 ${nextWeight} ${tea.unit}`, () => {
       const undoIdx = teas.findIndex((t) => t.id === id);
@@ -1927,12 +2046,25 @@
       el.teaUnit.value = tea.unit || 'g';
       el.teaPrice.value = tea.price !== undefined ? tea.price : '';
       el.teaNotes.value = tea.notes || '';
+      draftCoverDataUrl = tea.coverDataUrl || '';
+      const previewSrc = tea.coverDataUrl || tea.coverUrl || '';
+      if (previewSrc) {
+        el.teaCoverPreview.src = previewSrc;
+        el.teaCoverPreviewWrap.hidden = false;
+        el.btnClearCover.hidden = false;
+      } else {
+        el.teaCoverPreviewWrap.hidden = true;
+        el.btnClearCover.hidden = true;
+      }
     } else {
       el.teaModalTitle.textContent = '新增茶葉紀錄';
       el.teaForm.reset();
       el.teaId.value = '';
       el.teaUnit.value = 'g';
       el.teaYear.value = new Date().getFullYear();
+      draftCoverDataUrl = '';
+      el.teaCoverPreviewWrap.hidden = true;
+      el.btnClearCover.hidden = true;
     }
     openModal('tea-modal');
     setTimeout(() => el.teaName.focus(), 50);
@@ -1961,6 +2093,9 @@
       unit: el.teaUnit.value,
       price: el.teaPrice.value,
       notes: el.teaNotes.value.trim(),
+      notionId: existing ? existing.notionId : '',
+      coverUrl: existing ? existing.coverUrl : '',
+      coverDataUrl: draftCoverDataUrl || (existing && !el.btnClearCover.hidden ? existing.coverDataUrl : ''),
       purchases: existing ? existing.purchases : (el.teaWeight.value || el.teaPrice.value ? [{ date: el.teaPurchaseDate.value, shop: el.teaShop.value.trim(), weight: Number(el.teaWeight.value) || 0, unit: el.teaUnit.value, price: Number(el.teaPrice.value) || 0 }] : []),
       diaries: existing ? existing.diaries : [],
       updatedAt: Date.now()
@@ -2385,6 +2520,310 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+
+  // =========================================================
+  // 7. Notion API 雙向同步、自訂欄位對照與封面圖壓縮快取
+  // =========================================================
+  const CODE_GS_TEMPLATE = "/**\n * 茶室藏珍｜Notion 雙向同步橋樑 (Google Apps Script)\n * 請將下方 5 個設定值替換為您的 Notion Integration Token、三個資料庫 ID 與自訂安全 PIN 碼\n */\nconst CONFIG = {\n  NOTION_TOKEN: 'secret_請替換為您的Notion_Token',\n  TEA_DB_ID: '請替換為茶葉主表_Database_ID',\n  PURCHASE_DB_ID: '請替換為購買記錄_Database_ID',\n  BREW_DB_ID: '請替換為沖泡日記_Database_ID',\n  SYNC_PIN: '1234'\n};\n\nconst NOTION_VERSION = '2022-06-28';\n\nfunction doGet(e) {\n  try {\n    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin) : '';\n    if (pin !== CONFIG.SYNC_PIN) {\n      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤' });\n    }\n\n    const masters = queryAllPages(CONFIG.TEA_DB_ID).map(formatTeaMasterPage);\n    const purchases = CONFIG.PURCHASE_DB_ID ? queryAllPages(CONFIG.PURCHASE_DB_ID).map(formatGenericPage) : [];\n    const diaries = CONFIG.BREW_DB_ID ? queryAllPages(CONFIG.BREW_DB_ID).map(formatGenericPage) : [];\n\n    return jsonResponse({\n      ok: true,\n      syncedAt: new Date().toISOString(),\n      masters: masters,\n      purchases: purchases,\n      diaries: diaries\n    });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction doPost(e) {\n  try {\n    const body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');\n    if (String(body.pin || '') !== CONFIG.SYNC_PIN) {\n      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤' });\n    }\n\n    if (body.action === 'add_brew') {\n      const created = createBrewDiaryPage(body);\n      return jsonResponse({ ok: true, pageId: created.id });\n    }\n\n    return jsonResponse({ ok: false, error: '不支援的操作類型' });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction queryAllPages(databaseId) {\n  if (!databaseId || databaseId.indexOf('請替換') !== -1) return [];\n  const results = [];\n  let hasMore = true;\n  let startCursor = null;\n\n  while (hasMore) {\n    const payload = { page_size: 100 };\n    if (startCursor) payload.start_cursor = startCursor;\n\n    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload);\n    if (Array.isArray(res.results)) {\n      Array.prototype.push.apply(results, res.results);\n    }\n    hasMore = Boolean(res.has_more);\n    startCursor = res.next_cursor || null;\n  }\n  return results;\n}\n\nfunction formatTeaMasterPage(page) {\n  const base = formatGenericPage(page);\n  base.coverUrl = extractCoverUrl(page);\n  return base;\n}\n\nfunction formatGenericPage(page) {\n  const props = {};\n  const relations = [];\n  const rawProps = page.properties || {};\n\n  Object.keys(rawProps).forEach(function (key) {\n    const prop = rawProps[key];\n    props[key] = extractPropValue(prop);\n    if (prop && prop.type === 'relation' && Array.isArray(prop.relation)) {\n      prop.relation.forEach(function (rel) {\n        if (rel && rel.id) relations.push(rel.id);\n      });\n    }\n  });\n\n  return {\n    id: page.id,\n    lastEditedTime: page.last_edited_time || '',\n    relations: relations,\n    properties: props\n  };\n}\n\nfunction extractCoverUrl(page) {\n  if (page && page.cover) {\n    if (page.cover.type === 'external' && page.cover.external && page.cover.external.url) {\n      return page.cover.external.url;\n    }\n    if (page.cover.type === 'file' && page.cover.file && page.cover.file.url) {\n      return page.cover.file.url;\n    }\n  }\n  const rawProps = (page && page.properties) ? page.properties : {};\n  const keys = Object.keys(rawProps);\n  for (var i = 0; i < keys.length; i++) {\n    const prop = rawProps[keys[i]];\n    if (prop && prop.type === 'files' && Array.isArray(prop.files) && prop.files.length > 0) {\n      const f = prop.files[0];\n      if (f.type === 'external' && f.external && f.external.url) return f.external.url;\n      if (f.type === 'file' && f.file && f.file.url) return f.file.url;\n    }\n  }\n  return '';\n}\n\nfunction extractPropValue(prop) {\n  if (!prop || !prop.type) return '';\n  switch (prop.type) {\n    case 'title':\n      return (prop.title || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'rich_text':\n      return (prop.rich_text || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'select':\n      return prop.select ? prop.select.name : '';\n    case 'status':\n      return prop.status ? prop.status.name : '';\n    case 'multi_select':\n      return (prop.multi_select || []).map(function (s) { return s.name; }).join(', ');\n    case 'number':\n      return prop.number !== null && prop.number !== undefined ? prop.number : '';\n    case 'date':\n      return prop.date && prop.date.start ? prop.date.start : '';\n    case 'url':\n      return prop.url || '';\n    case 'checkbox':\n      return prop.checkbox ? 'true' : 'false';\n    case 'formula':\n      if (!prop.formula) return '';\n      return prop.formula[prop.formula.type] !== undefined ? prop.formula[prop.formula.type] : '';\n    case 'rollup':\n      if (!prop.rollup) return '';\n      if (prop.rollup.type === 'number') return prop.rollup.number;\n      if (prop.rollup.type === 'array') return (prop.rollup.array || []).map(extractPropValue).join(', ');\n      return '';\n    default:\n      return '';\n  }\n}\n\nfunction createBrewDiaryPage(body) {\n  const db = notionFetch('/databases/' + CONFIG.BREW_DB_ID, 'get', null);\n  const schema = db.properties || {};\n  const properties = {};\n\n  Object.keys(schema).forEach(function (name) {\n    const def = schema[name];\n    const lower = name.toLowerCase();\n    if (def.type === 'title') {\n      properties[name] = { title: [{ text: { content: String(body.teaName || '茶室沖泡') } }] };\n    } else if (def.type === 'relation' && body.teaPageId) {\n      properties[name] = { relation: [{ id: body.teaPageId }] };\n    } else if (def.type === 'date' && body.date) {\n      properties[name] = { date: { start: String(body.date).slice(0, 10) } };\n    } else if (def.type === 'number' && /dose|weight|amount|克|份量|投茶/.test(lower)) {\n      properties[name] = { number: Number(body.dose) || 5 };\n    } else if (def.type === 'rich_text' && /note|comment|筆記|心得|備註/.test(lower)) {\n      properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App 快速泡茶紀錄') } }] };\n    }\n  });\n\n  return notionFetch('/pages', 'post', {\n    parent: { database_id: CONFIG.BREW_DB_ID },\n    properties: properties\n  });\n}\n\nfunction notionFetch(path, method, payload) {\n  const options = {\n    method: method,\n    headers: {\n      'Authorization': 'Bearer ' + CONFIG.NOTION_TOKEN,\n      'Notion-Version': NOTION_VERSION,\n      'Content-Type': 'application/json'\n    },\n    muteHttpExceptions: true\n  };\n  if (payload) options.payload = JSON.stringify(payload);\n\n  const response = UrlFetchApp.fetch('https://api.notion.com/v1' + path, options);\n  const text = response.getContentText();\n  const data = JSON.parse(text);\n  if (response.getResponseCode() >= 400) {\n    throw new Error(data.message || ('Notion API Error: ' + response.getResponseCode()));\n  }\n  return data;\n}\n\nfunction jsonResponse(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
+
+  function loadSyncConfig() {
+    try {
+      const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        syncConfig = {
+          gasUrl: String(parsed.gasUrl || '').trim(),
+          pin: String(parsed.pin || '').trim(),
+          autoPull: Boolean(parsed.autoPull),
+          autoPush: Boolean(parsed.autoPush),
+          lastSyncedAt: String(parsed.lastSyncedAt || ''),
+          mapping: { ...DEFAULT_SYNC_MAPPING, ...(parsed.mapping || {}) }
+        };
+      }
+    } catch (err) {
+      syncConfig = { gasUrl: '', pin: '', autoPull: false, autoPush: false, lastSyncedAt: '', mapping: { ...DEFAULT_SYNC_MAPPING } };
+    }
+    updateSyncStatusNote();
+  }
+
+  function saveSyncConfig() {
+    try {
+      localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+    } catch (err) {}
+    updateSyncStatusNote();
+  }
+
+  function updateSyncStatusNote() {
+    if (!el.syncStatusNote) return;
+    if (!syncConfig.gasUrl) {
+      el.syncStatusNote.textContent = '尚未設定雲端同步（目前使用本機資料）';
+    } else if (syncConfig.lastSyncedAt) {
+      const d = new Date(syncConfig.lastSyncedAt);
+      const timeStr = Number.isNaN(d.getTime()) ? syncConfig.lastSyncedAt : d.toLocaleString('zh-Hant');
+      el.syncStatusNote.textContent = `已連線 Notion・上次同步：${timeStr}`;
+    } else {
+      el.syncStatusNote.textContent = '已填寫橋樑網址，點擊上方按鈕即可同步';
+    }
+  }
+
+  function openNotionSyncModal() {
+    el.syncGasUrl.value = syncConfig.gasUrl || '';
+    el.syncPin.value = syncConfig.pin || '';
+    el.syncAutoPull.checked = Boolean(syncConfig.autoPull);
+    el.syncAutoPush.checked = Boolean(syncConfig.autoPush);
+    Object.keys(DEFAULT_SYNC_MAPPING).forEach((key) => {
+      const input = document.getElementById(`map-${key}`);
+      if (input) input.value = syncConfig.mapping[key] || DEFAULT_SYNC_MAPPING[key];
+    });
+    if (el.codeGsPreview) el.codeGsPreview.value = CODE_GS_TEMPLATE;
+    openModal('notion-sync-modal');
+  }
+
+  function saveSyncSettingsFromUI(silent = false) {
+    syncConfig.gasUrl = el.syncGasUrl.value.trim();
+    syncConfig.pin = el.syncPin.value.trim();
+    syncConfig.autoPull = el.syncAutoPull.checked;
+    syncConfig.autoPush = el.syncAutoPush.checked;
+    Object.keys(DEFAULT_SYNC_MAPPING).forEach((key) => {
+      const input = document.getElementById(`map-${key}`);
+      if (input) syncConfig.mapping[key] = input.value.trim() || DEFAULT_SYNC_MAPPING[key];
+    });
+    saveSyncConfig();
+    if (!silent) showToast('已儲存 Notion 同步設定與欄位對照。');
+  }
+
+  function copyCodeGsToClipboard() {
+    const text = CODE_GS_TEMPLATE;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast('已複製 Code.gs 程式碼！')).catch(() => fallbackCopy());
+    } else {
+      fallbackCopy();
+    }
+    function fallbackCopy() {
+      el.codeGsPreview.select();
+      document.execCommand('copy');
+      showToast('已複製 Code.gs 程式碼！');
+    }
+  }
+
+  function getMappedProp(props, mapKey) {
+    if (!props) return '';
+    const rawKeywords = (syncConfig.mapping[mapKey] || DEFAULT_SYNC_MAPPING[mapKey] || '').split(/[,，]/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+    const propKeys = Object.keys(props);
+    for (let i = 0; i < rawKeywords.length; i++) {
+      const kw = rawKeywords[i];
+      const exactKey = propKeys.find((pk) => pk.toLowerCase().trim() === kw);
+      if (exactKey && props[exactKey] !== '' && props[exactKey] !== undefined) return String(props[exactKey]);
+    }
+    for (let i = 0; i < rawKeywords.length; i++) {
+      const kw = rawKeywords[i];
+      const partialKey = propKeys.find((pk) => pk.toLowerCase().includes(kw));
+      if (partialKey && props[partialKey] !== '' && props[partialKey] !== undefined) return String(props[partialKey]);
+    }
+    return '';
+  }
+
+  async function syncFromNotion(silent = false) {
+    if (!syncConfig.gasUrl) {
+      if (!silent) {
+        showToast('請先設定 Google Apps Script 中轉網址。');
+        openNotionSyncModal();
+      }
+      return;
+    }
+
+    if (!silent) showToast('正在從 Notion 同步最新茶葉資料⋯');
+    try {
+      const sep = syncConfig.gasUrl.includes('?') ? '&' : '?';
+      const url = `${syncConfig.gasUrl}${sep}pin=${encodeURIComponent(syncConfig.pin || '')}&action=pull`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || !data.ok) throw new Error(data?.error || '同步失敗');
+
+      const existingByNotionId = new Map(teas.filter((t) => t.notionId).map((t) => [t.notionId, t]));
+      const existingByName = new Map(teas.map((t) => [t.name, t]));
+      const nextTeas = [];
+      const teaByNotionId = new Map();
+      const teaByName = new Map();
+
+      (data.masters || []).forEach((m) => {
+        const name = cleanNotionRelation(getMappedProp(m.properties, 'name'));
+        if (!name) return;
+        const prev = existingByNotionId.get(m.id) || existingByName.get(name);
+        const rawCat = getMappedProp(m.properties, 'category');
+        const yearMatch = getMappedProp(m.properties, 'year').match(/\d{4}/);
+        const notes = getMappedProp(m.properties, 'notes');
+
+        const tea = normalizeTeaRecord({
+          id: prev ? prev.id : generateId(),
+          notionId: m.id,
+          name,
+          rawCategory: rawCat || (prev ? prev.rawCategory : ''),
+          category: rawCat || (prev ? prev.category : ''),
+          year: yearMatch ? Number(yearMatch[0]) : (prev ? prev.year : ''),
+          notes: notes || (prev ? prev.notes : ''),
+          coverUrl: m.coverUrl || (prev ? prev.coverUrl : ''),
+          coverDataUrl: prev ? prev.coverDataUrl : '',
+          purchases: [],
+          diaries: [],
+          updatedAt: Date.now()
+        });
+        nextTeas.push(tea);
+        teaByNotionId.set(m.id, tea);
+        teaByName.set(name, tea);
+      });
+
+      (data.purchases || []).forEach((p) => {
+        let target = null;
+        if (Array.isArray(p.relations)) {
+          for (const relId of p.relations) {
+            if (teaByNotionId.has(relId)) { target = teaByNotionId.get(relId); break; }
+          }
+        }
+        if (!target) {
+          const relName = cleanNotionRelation(getMappedProp(p.properties, 'tea'));
+          if (relName && teaByName.has(relName)) target = teaByName.get(relName);
+        }
+        if (!target) return;
+
+        const { weight, unit } = parseWeightAndUnit(getMappedProp(p.properties, 'weight'));
+        const price = parsePrice(getMappedProp(p.properties, 'price'));
+        const date = parseDateString(getMappedProp(p.properties, 'date'));
+        const shop = getMappedProp(p.properties, 'shop');
+
+        target.purchases.push({ date, shop, weight, unit, price });
+        target.price = Number(((Number(target.price) || 0) + price).toFixed(2));
+        if (date && (!target.purchaseDate || date > target.purchaseDate)) target.purchaseDate = date;
+        if (shop) target.shop = shop;
+
+        if (target.unit === unit || (target.weight === 0 && target.purchases.length === 1)) {
+          target.unit = unit;
+          target.weight = Number(((Number(target.weight) || 0) + weight).toFixed(2));
+        } else if (target.unit === 'g' && unit === '兩') {
+          target.weight = Number(((Number(target.weight) || 0) + weight * 37.5).toFixed(2));
+        } else if (target.unit === 'g' && unit === '餅') {
+          target.weight = Number(((Number(target.weight) || 0) + weight * 357).toFixed(2));
+        }
+      });
+
+      const syncedLogs = [];
+      (data.diaries || []).forEach((d) => {
+        let target = null;
+        if (Array.isArray(d.relations)) {
+          for (const relId of d.relations) {
+            if (teaByNotionId.has(relId)) { target = teaByNotionId.get(relId); break; }
+          }
+        }
+        if (!target) {
+          const relName = cleanNotionRelation(getMappedProp(d.properties, 'tea'));
+          if (relName && teaByName.has(relName)) target = teaByName.get(relName);
+        }
+        if (!target) return;
+
+        const date = parseDateString(getMappedProp(d.properties, 'date'));
+        const rawDose = getMappedProp(d.properties, 'weight');
+        const parsedDose = rawDose ? parseWeightAndUnit(rawDose).weight : 5;
+        const dose = parsedDose > 0 ? parsedDose : 5;
+        const temp = getMappedProp(d.properties, 'temp');
+        const time = getMappedProp(d.properties, 'time');
+        const notes = getMappedProp(d.properties, 'notes');
+
+        target.diaries.push({ date, dose, temp, time, notes });
+        if (target.unit === 'g') {
+          target.weight = Math.max(0, Number(((Number(target.weight) || 0) - dose).toFixed(2)));
+        }
+        if (date) {
+          const ts = new Date(date).getTime();
+          if (!Number.isNaN(ts)) syncedLogs.push(ts);
+        }
+      });
+
+      if (nextTeas.length > 0) {
+        teas = nextTeas;
+        if (syncedLogs.length > 0) brewLogs = syncedLogs;
+        saveToStorage();
+        renderAll();
+        nextTeas.forEach((t) => {
+          if (t.coverUrl && !t.coverDataUrl) cacheCoverThumbnail(t.id, t.coverUrl);
+        });
+      }
+
+      syncConfig.lastSyncedAt = data.syncedAt || new Date().toISOString();
+      saveSyncConfig();
+      if (!silent) showToast(`已從 Notion 同步 ${nextTeas.length} 款茶葉資料！`);
+    } catch (err) {
+      if (!silent) showToast(`Notion 同步失敗：${err.message || '請檢查網址與 PIN'}`);
+    }
+  }
+
+  async function pushBrewToNotion(tea, diary) {
+    try {
+      await fetch(syncConfig.gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          pin: syncConfig.pin || '',
+          action: 'add_brew',
+          teaPageId: tea.notionId || '',
+          teaName: tea.name,
+          date: diary.date || new Date().toISOString().slice(0, 10),
+          dose: diary.dose || 5,
+          temp: diary.temp || '',
+          time: diary.time || '',
+          notes: diary.notes || 'App 快速泡茶紀錄'
+        })
+      });
+    } catch (err) {}
+  }
+
+  function cacheCoverThumbnail(teaId, url) {
+    if (!url) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const maxW = 300;
+        const scale = Math.min(1, maxW / img.width);
+        const off = document.createElement('canvas');
+        off.width = Math.round(img.width * scale);
+        off.height = Math.round(img.height * scale);
+        off.getContext('2d').drawImage(img, 0, 0, off.width, off.height);
+        const dataUrl = off.toDataURL('image/jpeg', 0.78);
+        const idx = teas.findIndex((t) => t.id === teaId);
+        if (idx !== -1) {
+          teas[idx].coverDataUrl = dataUrl;
+          saveToStorage();
+          renderTeaList();
+        }
+      } catch (err) {}
+    };
+    img.src = url;
+  }
+
+  function handleManualCoverUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 300;
+        const scale = Math.min(1, maxW / img.width);
+        const off = document.createElement('canvas');
+        off.width = Math.round(img.width * scale);
+        off.height = Math.round(img.height * scale);
+        off.getContext('2d').drawImage(img, 0, 0, off.width, off.height);
+        draftCoverDataUrl = off.toDataURL('image/jpeg', 0.8);
+        el.teaCoverPreview.src = draftCoverDataUrl;
+        el.teaCoverPreviewWrap.hidden = false;
+        el.btnClearCover.hidden = false;
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
   }
 
   init();

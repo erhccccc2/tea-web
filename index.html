@@ -282,8 +282,11 @@
 
       <div class="drawer-body">
         <div class="drawer-section">
-          <div class="drawer-section-title">Notion 資料匯入</div>
-          <button type="button" class="drawer-action-btn" id="menu-notion-wizard">Notion 3表匯入精靈</button>
+          <div class="drawer-section-title">Notion 雲端同步與匯入</div>
+          <button type="button" class="drawer-action-btn" id="menu-notion-sync">🔄 Notion API 即時同步設定</button>
+          <button type="button" class="drawer-action-btn" id="menu-sync-now">立即從 Notion 同步最新資料</button>
+          <p class="drawer-note" id="sync-status-note">尚未設定雲端同步（目前使用本機資料）</p>
+          <button type="button" class="drawer-action-btn" id="menu-notion-wizard">Notion 3表 CSV 匯入精靈</button>
         </div>
 
         <div class="drawer-section">
@@ -390,12 +393,18 @@
             <label for="tea-category">茶類／品種</label>
             <input type="text" id="tea-category" list="tea-category-options" placeholder="選擇或自訂輸入" autocomplete="off" />
             <datalist id="tea-category-options">
-              <option value="綠茶"></option>
-              <option value="白茶"></option>
-              <option value="黃茶"></option>
-              <option value="青茶／烏龍"></option>
+              <option value="福白"></option>
+              <option value="雲白"></option>
+              <option value="烏龍茶系"></option>
+              <option value="鳳凰單欉"></option>
+              <option value="岩茶"></option>
               <option value="紅茶"></option>
-              <option value="黑茶／普洱"></option>
+              <option value="熟茶"></option>
+              <option value="黃茶"></option>
+              <option value="綠茶"></option>
+              <option value="樣品"></option>
+              <option value="生茶"></option>
+              <option value="其他"></option>
             </datalist>
           </div>
 
@@ -442,6 +451,18 @@
         <div class="form-group">
           <label for="tea-notes">備註（香氣、焙火程度或沖泡心得）</label>
           <textarea id="tea-notes" rows="3" placeholder="例如：輕焙火花香顯，建議 95°C 快出水，首泡 8 秒⋯⋯"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="tea-cover-input">實拍封面圖（選填，自動壓縮快取）</label>
+          <div class="cover-upload-row">
+            <input type="file" id="tea-cover-input" accept="image/*" hidden />
+            <button type="button" class="btn btn-ghost" id="btn-choose-cover">選擇封面照片</button>
+            <button type="button" class="btn btn-ghost" id="btn-clear-cover" hidden>移除封面</button>
+          </div>
+          <div class="cover-preview-wrap" id="tea-cover-preview-wrap" hidden>
+            <img id="tea-cover-preview" alt="封面預覽" />
+          </div>
         </div>
 
         <p class="form-error" id="tea-form-error" hidden></p>
@@ -506,6 +527,78 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-ghost" data-close-modal="notion-wizard-modal">關閉</button>
         <button type="button" class="btn btn-primary" id="btn-wizard-import" disabled>匯入此步驟資料</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Notion API 即時雙向同步設定視窗 -->
+  <div class="modal-backdrop" id="notion-sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title" hidden>
+    <div class="modal-panel modal-panel-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="sync-modal-title">🔄 Notion API 即時同步設定</h2>
+          <p class="modal-subtitle">透過 Google Apps Script 橋樑雙向同步三表資料與封面圖</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="notion-sync-modal" aria-label="關閉視窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="sync-gas-url">Google Apps Script 中轉網址 (Web App URL)</label>
+          <input type="url" id="sync-gas-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sync-pin">安全驗證碼 (PIN)</label>
+            <input type="password" id="sync-pin" placeholder="例如：1234" autocomplete="off" />
+          </div>
+          <div class="form-group sync-toggle-col">
+            <label class="radio-label"><input type="checkbox" id="sync-auto-pull" /><span>每次開啟 App 時自動同步</span></label>
+            <label class="radio-label"><input type="checkbox" id="sync-auto-push" /><span>點擊「泡茶 -5g」時自動回寫 Notion 沖泡日記</span></label>
+          </div>
+        </div>
+
+        <details class="sync-details">
+          <summary>⚙️ 自訂 Notion 欄位名稱對照（以逗號分隔多個關鍵字）</summary>
+          <div class="mapping-grid sync-mapping-grid" id="sync-custom-mapping-grid">
+            <div class="mapping-item"><label for="map-name">茶葉名稱 (Name)</label><input type="text" id="map-name" /></div>
+            <div class="mapping-item"><label for="map-category">茶類／品種 (Type)</label><input type="text" id="map-category" /></div>
+            <div class="mapping-item"><label for="map-year">年份 (Year)</label><input type="text" id="map-year" /></div>
+            <div class="mapping-item"><label for="map-notes">備註 (Notes)</label><input type="text" id="map-notes" /></div>
+            <div class="mapping-item"><label for="map-tea">關聯茶葉 (Tea)</label><input type="text" id="map-tea" /></div>
+            <div class="mapping-item"><label for="map-date">日期 (Date)</label><input type="text" id="map-date" /></div>
+            <div class="mapping-item"><label for="map-shop">購買店舖 (Shop)</label><input type="text" id="map-shop" /></div>
+            <div class="mapping-item"><label for="map-weight">份量／投茶量 (Weight)</label><input type="text" id="map-weight" /></div>
+            <div class="mapping-item"><label for="map-price">價錢 (Price)</label><input type="text" id="map-price" /></div>
+            <div class="mapping-item"><label for="map-temp">水溫 (Temp)</label><input type="text" id="map-temp" /></div>
+            <div class="mapping-item"><label for="map-time">沖泡時間 (Time)</label><input type="text" id="map-time" /></div>
+          </div>
+        </details>
+
+        <details class="sync-details">
+          <summary>📜 複製 Google Apps Script (Code.gs) 程式碼與設定教學</summary>
+          <ol class="sync-guide-list">
+            <li>前往 Notion Integrations 建立內部整合並複製 <code>Internal Integration Token</code>，接著在三個 Notion 資料庫右上角「••• → Connections」加入此整合。</li>
+            <li>前往 <a href="https://script.google.com/" target="_blank" rel="noopener">script.google.com</a> 建立新專案，貼上以下程式碼並填入頂部 <code>CONFIG</code> 的 5 個設定值。</li>
+            <li>點擊「部署 → 新增部署作業 → 網頁應用程式」，執行身分選「我」，誰可以存取選「所有人」，部署後複製 Web App URL 貼回上方即可。</li>
+          </ol>
+          <textarea id="code-gs-preview" class="code-gs-box" readonly rows="8"></textarea>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-ghost" id="btn-copy-codegs">一鍵複製 Code.gs 程式碼</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-save-sync">儲存同步設定</button>
+        <button type="button" class="btn btn-primary" id="btn-sync-now">立即從 Notion 同步最新資料</button>
       </div>
     </div>
   </div>
