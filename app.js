@@ -46,6 +46,16 @@
       hasFan: false,
       palette: { coat: '#33363B', accent: '#8C3B3B', hat: '#2A2C30', scarf: '#B54B45' }
     },
+    hiker: {
+      name: '戶外旅人',
+      mode: 'day',
+      themeKey: 'hiker',
+      hasCoat: 'thick',
+      hasHat: false,
+      hasScarf: true,
+      hasFan: false,
+      palette: { coat: '#5C7A67', accent: '#D08B5B', hat: '#486352', scarf: '#C97B4B' }
+    },
     zen: {
       name: '禪師',
       mode: 'day',
@@ -95,6 +105,26 @@
       hasScarf: false,
       hasFan: false,
       palette: { main: '#A8C3B2', trim: '#FFFFFF', cap: '#8BA896' }
+    },
+    brewing: {
+      name: '茶桌倒茶坐姿',
+      mode: 'day',
+      themeKey: 'zen',
+      hasCoat: 'light',
+      hasHat: false,
+      hasScarf: false,
+      hasFan: false,
+      palette: { coat: '#C6B89E', accent: '#8E7D63', hat: '#B8A88A', scarf: '#766750' }
+    },
+    sitting: {
+      name: '吊椅/地毯坐姿',
+      mode: 'day',
+      themeKey: 'zen',
+      hasCoat: 'light',
+      hasHat: false,
+      hasScarf: false,
+      hasFan: false,
+      palette: { coat: '#C6B89E', accent: '#8E7D63', hat: '#B8A88A', scarf: '#766750' }
     }
   };
 
@@ -218,6 +248,7 @@
     hotspotWindow: document.getElementById('hotspot-window'),
     hotspotTable: document.getElementById('hotspot-table'),
     hotspotChair: document.getElementById('hotspot-chair'),
+    hotspotRug: document.getElementById('hotspot-rug'),
     catActor: document.getElementById('cat-actor'),
     catMiniBubble: document.getElementById('cat-mini-bubble'),
     catImg: document.getElementById('cat-img'),
@@ -380,8 +411,9 @@
     scene.paperPattern = createPaperNoisePattern(scene.ctx);
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
-    syncCatVisuals();
-    scheduleCatWander(true);
+    const anchors = ['cabinet', 'brewing', 'window', 'swinging', 'rug'];
+    const initialSpot = anchors[Math.floor(Math.random() * anchors.length)];
+    switchCatAnchor(initialSpot, false);
     requestAnimationFrame(animateScene);
     fetchWeather(DEFAULT_COORDS.lat, DEFAULT_COORDS.lon, DEFAULT_COORDS.label);
   }
@@ -445,7 +477,7 @@
     }
     if (temp <= 10) return 'winter';
     if (temp <= 20) {
-      const pool = ['default', 'sherlock', 'wizard'];
+      const pool = ['default', 'sherlock', 'wizard', 'hiker'];
       return pool[seed % pool.length];
     }
     if (temp <= 30) return 'zen';
@@ -458,7 +490,15 @@
     return { slot, label: base.name, ...base };
   }
 
-  function resolveCatImageUrl(slot) {
+  function resolveCatImageUrl(slot, pose = 'standing') {
+    if (pose === 'brewing') {
+      if (customAssets.catSlots && customAssets.catSlots.brewing) return customAssets.catSlots.brewing;
+      if (probedAssets.catUrls.brewing) return probedAssets.catUrls.brewing;
+    }
+    if (pose === 'sitting') {
+      if (customAssets.catSlots && customAssets.catSlots.sitting) return customAssets.catSlots.sitting;
+      if (probedAssets.catUrls.sitting) return probedAssets.catUrls.sitting;
+    }
     if (customAssets.catSlots && customAssets.catSlots[slot]) {
       return customAssets.catSlots[slot];
     }
@@ -476,7 +516,8 @@
 
   function syncCatVisuals() {
     const outfit = getOutfitConfig();
-    const imgSrc = resolveCatImageUrl(outfit.slot);
+    const spotCfg = SPOT_CONFIG[scene.cat.state] || SPOT_CONFIG.rug;
+    const imgSrc = resolveCatImageUrl(outfit.slot, spotCfg.pose || 'standing');
     if (lastAppliedCatSrc !== imgSrc) {
       el.catImg.src = imgSrc;
       lastAppliedCatSrc = imgSrc;
@@ -496,6 +537,7 @@
     el.outfitStatusNote.textContent = `穿搭：${outfit.label}`;
     el.envStatusDot.style.backgroundColor = tod === 'night' ? '#D4B46A' : (wType === 'rain' ? '#6B8E9B' : '#7C9070');
     el.nightWarmOverlay.hidden = !(tod === 'night' || tod === 'dusk');
+    if (el.catActor) el.catActor.setAttribute('data-tod', tod);
     syncCatVisuals();
     refreshCatPoseBubble();
   }
@@ -544,28 +586,28 @@
   }
 
   const SPOT_CONFIG = {
-    walk: { yPct: 82, scale: 1 },
-    brewing: { xPct: 49, yPct: 74, scale: 0.92 },
-    window: { xPct: 48, yPct: 56, scale: 0.72 },
-    swinging: { xPct: 73, yPct: 66, scale: 0.82 },
-    cabinet: { xPct: 21, yPct: 78, scale: 0.94 }
+    cabinet:  { xPct: 26, yPct: 80, scale: 0.95, facingLeft: true,  pose: 'standing' },
+    brewing:  { xPct: 49, yPct: 74, scale: 0.92, facingLeft: false, pose: 'brewing' },
+    window:   { xPct: 48, yPct: 58, scale: 0.76, facingLeft: false, pose: 'standing' },
+    swinging: { xPct: 73, yPct: 66, scale: 0.84, facingLeft: true,  pose: 'sitting' },
+    rug:      { xPct: 46, yPct: 83, scale: 0.98, facingLeft: false, pose: 'sitting' }
   };
-
-  const CYCLE_ORDER = ['walk', 'brewing', 'window', 'swinging'];
-  let cycleIndex = 0;
 
   function getWindowWeatherBubble() {
     const tod = getEffectiveTimeOfDay();
     const weather = getEffectiveWeather();
-    if (tod === 'night') return '🌿 賞景中 🌙';
-    if (weather === 'rain') return '🌿 賞景中 🌧️';
-    if (weather === 'cloudy') return '🌿 賞景中 ☁️';
-    return '🌿 賞景中 ☀️';
+    if (tod === 'night') return '🌙 夜色靜謐';
+    if (weather === 'rain') return '🌧️ 聽雨品茗';
+    if (weather === 'cloudy') return '☁️ 雲朵漫步';
+    return '☀️ 晴朗賞景';
   }
 
   function refreshCatPoseBubble() {
     if (!el.catMiniBubble) return;
-    if (scene.cat.state === 'brewing') {
+    if (scene.cat.state === 'cabinet') {
+      el.catMiniBubble.textContent = '🍵 挑一款好茶吧...';
+      el.catMiniBubble.hidden = false;
+    } else if (scene.cat.state === 'brewing') {
       el.catMiniBubble.textContent = '🍵 泡茶中';
       el.catMiniBubble.hidden = false;
     } else if (scene.cat.state === 'window') {
@@ -574,82 +616,60 @@
     } else if (scene.cat.state === 'swinging') {
       el.catMiniBubble.textContent = '💤 晃晃吊椅';
       el.catMiniBubble.hidden = false;
+    } else if (scene.cat.state === 'rug') {
+      el.catMiniBubble.textContent = '🐾 靜候佳茗';
+      el.catMiniBubble.hidden = false;
     } else {
       el.catMiniBubble.hidden = true;
     }
   }
 
-  function moveCatToSpot(spotName, customX = null, durationMs = 3500, onArrive = null) {
-    const cfg = SPOT_CONFIG[spotName] || SPOT_CONFIG.walk;
-    let targetX = cfg.xPct;
-    if (spotName === 'walk') {
-      targetX = customX !== null ? customX : (scene.cat.xPct > 46 ? 27 + Math.random() * 14 : 52 + Math.random() * 15);
-      targetX = Math.max(25, Math.min(68, targetX));
-    }
-    const targetY = cfg.yPct;
-    const targetScale = cfg.scale;
+  function applyCatAnchorImmediate(spotName) {
+    const cfg = SPOT_CONFIG[spotName] || SPOT_CONFIG.rug;
+    scene.cat.xPct = cfg.xPct;
+    scene.cat.state = spotName;
+    scene.cat.dir = cfg.facingLeft ? -1 : 1;
 
-    const dx = targetX - scene.cat.xPct;
-    if (Math.abs(dx) > 0.5) scene.cat.dir = dx >= 0 ? 1 : -1;
-    scene.cat.xPct = targetX;
-    scene.cat.state = spotName === 'cabinet' ? 'picking' : 'walking';
+    el.catActor.style.left = `${cfg.xPct}%`;
+    el.catActor.style.top = `${cfg.yPct}%`;
+    el.catActor.style.setProperty('--cat-scale', String(cfg.scale));
 
-    el.catActor.classList.toggle('is-facing-left', scene.cat.dir < 0);
-    el.catActor.classList.toggle('is-picking', spotName === 'cabinet');
-    el.catActor.classList.add('is-walking');
-    el.catActor.classList.remove('is-idle', 'is-brewing', 'is-window', 'is-swinging');
-    if (el.catMiniBubble) el.catMiniBubble.hidden = true;
+    el.catActor.classList.remove('is-cabinet', 'is-brewing', 'is-window', 'is-swinging', 'is-rug');
+    el.catActor.classList.add(`is-${spotName}`);
+    el.catActor.classList.toggle('is-facing-left', Boolean(cfg.facingLeft));
 
-    el.catActor.style.left = `${targetX.toFixed(1)}%`;
-    el.catActor.style.top = `${targetY}%`;
-    el.catActor.style.setProperty('--cat-scale', String(targetScale));
-
-    clearTimeout(scene.catActionTimer);
-    scene.catActionTimer = setTimeout(() => {
-      el.catActor.classList.remove('is-walking', 'is-picking');
-      scene.cat.state = (spotName === 'cabinet' || spotName === 'walk') ? 'idle' : spotName;
-
-      if (spotName === 'brewing') el.catActor.classList.add('is-brewing');
-      else if (spotName === 'window') {
-        el.catActor.classList.add('is-window');
-        el.catActor.classList.add('is-facing-left');
-      } else if (spotName === 'swinging') {
-        el.catActor.classList.add('is-swinging');
-        el.catActor.classList.add('is-facing-left');
-      } else {
-        el.catActor.classList.add('is-idle');
-      }
-
-      refreshCatPoseBubble();
-      if (typeof onArrive === 'function') onArrive();
-    }, durationMs);
+    syncCatVisuals();
+    refreshCatPoseBubble();
   }
 
-  function scheduleCatWander(immediateFirst = false) {
-    clearTimeout(scene.catWanderTimer);
-    const delay = immediateFirst ? 400 : (8000 + Math.random() * 4000);
-    scene.catWanderTimer = setTimeout(() => {
-      if (scene.cat.state !== 'picking') {
-        const nextSpot = CYCLE_ORDER[cycleIndex % CYCLE_ORDER.length];
-        cycleIndex += 1;
-        moveCatToSpot(nextSpot);
-      }
-      scheduleCatWander(false);
-    }, delay);
+  function switchCatAnchor(spotName, withFade = true, onDone = null) {
+    clearTimeout(scene.catActionTimer);
+    if (!withFade) {
+      applyCatAnchorImmediate(spotName);
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+
+    el.catActor.classList.add('is-fading');
+    scene.catActionTimer = setTimeout(() => {
+      applyCatAnchorImmediate(spotName);
+      el.catActor.classList.remove('is-fading');
+      if (typeof onDone === 'function') onDone();
+    }, 280);
   }
 
   function triggerCatBrew(teaName = '') {
     if (teaName) setCatBubbleText(`正在溫壺沖泡「${teaName}」⋯⋯`);
-    moveCatToSpot('brewing', null, 3500);
-    scheduleCatWander(false);
+    switchCatAnchor('brewing', true);
   }
 
   function triggerCatPickTea(onPicked) {
     setCatBubbleText('正在左側茶櫃挑選好茶⋯⋯', false);
-    moveCatToSpot('cabinet', null, 1300, () => {
-      if (typeof onPicked === 'function') onPicked();
+    switchCatAnchor('cabinet', true, () => {
+      setTimeout(() => {
+        if (typeof onPicked === 'function') onPicked();
+      }, 360);
     });
-    scheduleCatWander(false);
   }
 
   function animateScene() {
@@ -1426,23 +1446,30 @@
     el.catActor.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTeaOracle(); }
     });
-    el.hotspotCabinet.addEventListener('click', (e) => { e.stopPropagation(); openTeaOracle(); });
+    el.hotspotCabinet.addEventListener('click', (e) => {
+      e.stopPropagation();
+      switchCatAnchor('cabinet', true);
+      setCatBubbleText('挑一款好茶吧～（點擊貓咪可隨機抽籤）');
+    });
     el.hotspotWindow.addEventListener('click', (e) => {
       e.stopPropagation();
-      moveCatToSpot('window');
-      scheduleCatWander();
-      setCatBubbleText('貓咪跳上窗台吹風賞景～');
+      switchCatAnchor('window', true);
+      setCatBubbleText('站在窗前看看外面的天色與風景～');
     });
     el.hotspotTable.addEventListener('click', (e) => {
       e.stopPropagation();
       triggerCatBrew();
-      setCatBubbleText('貓咪坐到茶桌準備泡茶囉！');
+      setCatBubbleText('坐到茶桌前專心溫壺泡茶囉！');
     });
     el.hotspotChair.addEventListener('click', (e) => {
       e.stopPropagation();
-      moveCatToSpot('swinging');
-      scheduleCatWander();
-      setCatBubbleText('貓咪窩進藤編吊椅晃晃休息～');
+      switchCatAnchor('swinging', true);
+      setCatBubbleText('坐進藤編吊椅裡輕輕晃呀晃～');
+    });
+    el.hotspotRug.addEventListener('click', (e) => {
+      e.stopPropagation();
+      switchCatAnchor('rug', true);
+      setCatBubbleText('坐在地毯中央靜靜陪你喝茶～');
     });
     el.btnCatBubble.addEventListener('click', (e) => { e.stopPropagation(); openTeaOracle(); });
 

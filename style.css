@@ -1435,30 +1435,30 @@ h1, h2, h3 {
   background-color: rgba(255, 255, 255, 0.08);
 }
 
-#hotspot-cabinet { left: 4%; top: 14%; width: 22%; height: 64%; }
+#hotspot-cabinet { left: 4%; top: 14%; width: 24%; height: 64%; }
 #hotspot-window  { left: 31%; top: 10%; width: 35%; height: 48%; }
-#hotspot-table   { left: 38%; top: 63%; width: 23%; height: 21%; }
+#hotspot-table   { left: 39%; top: 63%; width: 21%; height: 15%; }
 #hotspot-chair   { left: 65%; top: 16%; width: 17%; height: 52%; }
+#hotspot-rug     { left: 34%; top: 77%; width: 25%; height: 18%; }
 
+/* 外層容器：專責定點座標、固定景深縮放與柔和淡入淡出 */
 .cat-actor {
   position: absolute;
-  left: 42%;
-  top: 82%;
+  left: 46%;
+  top: 83%;
+  height: 36%;
+  width: auto;
   transform: translate(-50%, -100%) scale(var(--cat-scale, 1));
   transform-origin: 50% 100%;
-  width: clamp(66px, 14.5%, 98px);
-  aspect-ratio: 140 / 160;
   pointer-events: auto;
   cursor: pointer;
   z-index: 3;
-  transition:
-    left 3.5s ease-in-out,
-    top 3.5s ease-in-out,
-    transform 1.2s ease;
+  opacity: 1;
+  transition: opacity 0.3s ease;
 }
 
-.cat-actor.is-picking {
-  transition-duration: 1.3s;
+.cat-actor.is-fading {
+  opacity: 0;
 }
 
 .cat-mini-bubble {
@@ -1476,7 +1476,7 @@ h1, h2, h3 {
   white-space: nowrap;
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
   pointer-events: none;
-  animation: bubble-float 2.4s ease-in-out infinite;
+  animation: bubble-float 2.6s ease-in-out infinite;
 }
 
 @keyframes bubble-float {
@@ -1488,95 +1488,85 @@ h1, h2, h3 {
 .cat-ground-shadow {
   position: absolute;
   left: 50%;
-  bottom: 2%;
+  bottom: -2%;
   transform: translateX(-50%);
-  width: 72%;
-  height: 12%;
+  width: 78%;
+  height: 14%;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.30) 0%, rgba(15, 23, 42, 0) 74%);
   pointer-events: none;
-  transition: transform 0.4s ease, opacity 0.4s ease;
 }
 
-.cat-actor.is-walking .cat-shadow {
-  animation: cat-shadow-pulse 0.48s ease-in-out infinite;
-}
-
+/* 內層朝向容器：專責左右翻轉 (scaleX)，與動畫完全分離 */
 .cat-sprite-inner {
   position: relative;
-  width: 100%;
   height: 100%;
-  transform-origin: 50% 90%;
-  transition: transform 0.25s ease;
+  width: auto;
+  transform-origin: 50% 50%;
 }
 
 .cat-actor.is-facing-left .cat-sprite-inner {
   transform: scaleX(-1);
 }
 
-@keyframes cat-shadow-pulse {
-  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.95; }
-  50% { transform: translateX(-50%) scale(0.88); opacity: 0.65; }
+/* 2.5D 遮擋層次：泡茶時下半身微幅被茶桌遮擋；坐吊椅時微幅被椅框包覆 */
+.cat-actor.is-brewing .cat-sprite-inner {
+  clip-path: inset(0 0 11% 0);
 }
 
-@keyframes cat-walk-sway {
-  0% { transform: translateY(0) rotate(-3deg); }
-  25% { transform: translateY(-6px) rotate(3deg); }
-  50% { transform: translateY(0) rotate(3deg); }
-  75% { transform: translateY(-6px) rotate(-3deg); }
-  100% { transform: translateY(0) rotate(-3deg); }
+.cat-actor.is-swinging .cat-sprite-inner {
+  clip-path: inset(0 5% 8% 5% round 0 0 26% 26%);
 }
 
-@keyframes cat-brew-nod {
-  0%, 100% { transform: translateY(0) rotate(0deg) scaleY(1); }
-  50% { transform: translateY(-2px) rotate(2.5deg) scaleY(1.018); }
+/* 圖片本體：固定基準高度 100% (對應容器 36%) + 寬度 auto + 零 scale 關鍵影格 */
+.cat-img,
+.cat-sprite {
+  height: 100%;
+  width: auto;
+  max-width: none;
+  display: block;
+  object-fit: contain;
+  transform-origin: 50% 68%;
+  animation: cat-gentle-sway 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.16));
+  transition: filter 0.6s ease;
 }
 
-@keyframes cat-window-tilt {
-  0%, 100% { transform: translateY(0) rotate(-2deg) scaleY(1); }
-  50% { transform: translateY(-2px) rotate(2.5deg) scaleY(1.015); }
+.cat-actor[data-tod="dawn"] .cat-sprite {
+  filter: drop-shadow(0 4px 10px rgba(212, 165, 106, 0.25)) brightness(1.03) sepia(0.08);
 }
 
+.cat-actor[data-tod="dusk"] .cat-sprite {
+  filter: drop-shadow(-3px 4px 10px rgba(196, 118, 72, 0.28)) sepia(0.16) saturate(1.1);
+}
+
+.cat-actor[data-tod="night"] .cat-sprite {
+  filter: drop-shadow(0 4px 12px rgba(255, 210, 120, 0.22)) brightness(0.92) sepia(0.14);
+}
+
+/* 手與尾巴局部微動態：僅使用 translateY 與微幅 rotate，絕無 scale() */
+@keyframes cat-gentle-sway {
+  0%, 100% {
+    transform: translateY(0px) rotate(-0.8deg);
+  }
+  50% {
+    transform: translateY(-1.5px) rotate(0.8deg);
+  }
+}
+
+/* 吊椅專屬鐘擺微晃：旋轉中心設於上方吊掛處 */
 @keyframes cat-chair-swing {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(4deg); }
-}
-
-@keyframes cat-idle-breathe {
-  0%, 100% { transform: translateY(0) scaleY(1); }
-  50% { transform: translateY(-1.5px) scaleY(1.015); }
-}
-
-.cat-actor.is-idle .cat-sprite {
-  transform-origin: 50% 100%;
-  animation: cat-idle-breathe 2.6s ease-in-out infinite;
-}
-
-.cat-actor.is-walking .cat-sprite {
-  transform-origin: 50% 90%;
-  animation: cat-walk-sway 0.72s ease-in-out infinite;
-}
-
-.cat-actor.is-brewing .cat-sprite {
-  transform-origin: 50% 85%;
-  animation: cat-brew-nod 2.4s ease-in-out infinite;
-}
-
-.cat-actor.is-window .cat-sprite {
-  transform-origin: 50% 85%;
-  animation: cat-window-tilt 3.4s ease-in-out infinite;
+  0%, 100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
 }
 
 .cat-actor.is-swinging .cat-sprite {
   transform-origin: 50% 0%;
-  animation: cat-chair-swing 3.0s ease-in-out infinite;
-}
-
-.cat-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
+  animation: cat-chair-swing 3.4s ease-in-out infinite;
 }
 
 .drawer-upload-row {

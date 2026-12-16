@@ -75,10 +75,11 @@
           <div class="night-warm-overlay" id="night-warm-overlay" hidden></div>
 
           <!-- 透明家具點擊熱區 (Hotspots) -->
-          <button type="button" class="scene-hotspot" id="hotspot-cabinet" aria-label="左側茶葉櫃：抽取今日茶籤" title="點擊茶葉櫃抽取今日茶籤"></button>
-          <button type="button" class="scene-hotspot" id="hotspot-window" aria-label="後方窗台：呼叫貓咪賞景" title="點擊窗台呼叫貓咪賞景"></button>
-          <button type="button" class="scene-hotspot" id="hotspot-table" aria-label="中央茶桌：呼叫貓咪泡茶" title="點擊茶桌呼叫貓咪泡茶"></button>
-          <button type="button" class="scene-hotspot" id="hotspot-chair" aria-label="右側藤編吊椅：呼叫貓咪休息" title="點擊吊椅呼叫貓咪搖晃休息"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-cabinet" aria-label="左側茶葉櫃：切換貓咪到茶櫃前" title="點擊茶櫃切換貓咪駐足"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-window" aria-label="後方窗台：切換貓咪賞景" title="點擊窗台切換貓咪賞景"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-table" aria-label="中央茶桌：切換貓咪泡茶" title="點擊茶桌切換貓咪泡茶"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-chair" aria-label="右側藤編吊椅：切換貓咪坐吊椅" title="點擊吊椅切換貓咪坐坐"></button>
+          <button type="button" class="scene-hotspot" id="hotspot-rug" aria-label="前景地毯：切換貓咪坐地毯" title="點擊地毯切換貓咪坐下陪伴"></button>
 
           <!-- 茶貓角色層（4 大互動座標 + CSS transition + scale 景深 + 家具專屬動畫） -->
           <div class="cat-actor is-idle" id="cat-actor" role="button" tabindex="0" aria-label="點擊茶貓開啟今天喝什麼茶" style="left: 42%; top: 82%; --cat-scale: 1;">
@@ -146,6 +147,7 @@
             <button type="button" class="env-chip" data-theme="default">預設外套</button>
             <button type="button" class="env-chip" data-theme="sherlock">福爾摩斯</button>
             <button type="button" class="env-chip" data-theme="wizard">學院袍</button>
+            <button type="button" class="env-chip" data-theme="hiker">戶外旅人</button>
             <button type="button" class="env-chip" data-theme="zen">禪師</button>
             <button type="button" class="env-chip" data-theme="winter">冬裝冷帽</button>
             <button type="button" class="env-chip" data-theme="summer">大葵扇</button>
@@ -299,11 +301,14 @@
               <option value="default">預設外套 (cat_default)</option>
               <option value="sherlock">福爾摩斯 (cat_sherlock)</option>
               <option value="wizard">學院袍 (cat_wizard)</option>
+              <option value="hiker">戶外旅人 (cat_hiker)</option>
               <option value="zen">禪師 (cat_zen)</option>
               <option value="winter">冬裝冷帽 (cat_winter)</option>
               <option value="summer">大葵扇 (cat_summer)</option>
               <option value="pajama">毛絨睡衣 (cat_pajama)</option>
               <option value="pajama_summer">純棉睡衣 (cat_pajama_summer)</option>
+              <option value="brewing">茶桌倒茶坐姿 (cat_brewing)</option>
+              <option value="sitting">吊椅/地毯坐姿 (cat_sitting)</option>
             </select>
             <button type="button" class="drawer-action-btn" id="menu-upload-cat">上傳此造型透明 PNG 立繪</button>
           </div>
