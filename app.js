@@ -199,7 +199,6 @@
   let probedAssets = { bgImg: null, catUrls: {} };
   let customBgImg = null;
   let lastAppliedCatSrc = '';
-  let lastAppliedCatSlot = '';
 
   let wizardState = {
     step: 'master',
@@ -222,7 +221,6 @@
     catActor: document.getElementById('cat-actor'),
     catMiniBubble: document.getElementById('cat-mini-bubble'),
     catImg: document.getElementById('cat-img'),
-    catFallbackCanvas: document.getElementById('cat-fallback-canvas'),
     envStatusBtn: document.getElementById('btn-scene-env'),
     envStatusDot: document.getElementById('env-status-dot'),
     envStatusText: document.getElementById('env-status-text'),
@@ -383,7 +381,7 @@
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
     syncCatVisuals();
-    scheduleCatWander();
+    scheduleCatWander(true);
     requestAnimationFrame(animateScene);
     fetchWeather(DEFAULT_COORDS.lat, DEFAULT_COORDS.lon, DEFAULT_COORDS.label);
   }
@@ -473,42 +471,17 @@
     if (customAssets.catSlots && customAssets.catSlots.default) {
       return customAssets.catSlots.default;
     }
-    if (probedAssets.catUrls.default) {
-      return probedAssets.catUrls.default;
-    }
-    return '';
+    return 'assets/cat_default.png';
   }
 
   function syncCatVisuals() {
     const outfit = getOutfitConfig();
     const imgSrc = resolveCatImageUrl(outfit.slot);
-
-    if (imgSrc) {
-      if (lastAppliedCatSrc !== imgSrc) {
-        el.catImg.src = imgSrc;
-        lastAppliedCatSrc = imgSrc;
-      }
-      el.catImg.hidden = false;
-      el.catFallbackCanvas.hidden = true;
-    } else {
-      el.catImg.hidden = true;
-      el.catFallbackCanvas.hidden = false;
-      if (lastAppliedCatSlot !== outfit.slot || lastAppliedCatSrc !== '') {
-        lastAppliedCatSrc = '';
-        lastAppliedCatSlot = outfit.slot;
-        renderFallbackCatCanvas(outfit);
-      }
+    if (lastAppliedCatSrc !== imgSrc) {
+      el.catImg.src = imgSrc;
+      lastAppliedCatSrc = imgSrc;
     }
-  }
-
-  function renderFallbackCatCanvas(outfit) {
-    const canvas = el.catFallbackCanvas;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    drawTeaCat(ctx, W * 0.5, H * 0.64, 92, { state: 'idle', dir: 1, walkPhase: 0, brewPhase: 0 }, outfit);
+    el.catImg.hidden = false;
   }
 
   function updateEnvStatusBadge() {
@@ -574,40 +547,45 @@
     walk: { yPct: 82, scale: 1 },
     brewing: { xPct: 49, yPct: 74, scale: 0.92 },
     window: { xPct: 48, yPct: 56, scale: 0.72 },
-    chair: { xPct: 73, yPct: 66, scale: 0.82 },
+    swinging: { xPct: 73, yPct: 66, scale: 0.82 },
     cabinet: { xPct: 21, yPct: 78, scale: 0.94 }
   };
+
+  const CYCLE_ORDER = ['walk', 'brewing', 'window', 'swinging'];
+  let cycleIndex = 0;
 
   function getWindowWeatherBubble() {
     const tod = getEffectiveTimeOfDay();
     const weather = getEffectiveWeather();
-    if (tod === 'night') return '🌙 夜色靜謐';
-    if (weather === 'rain') return '🌧️ 聽雨品茗';
-    if (weather === 'cloudy') return '☁️ 雲朵漫步';
-    return '☀️ 晴朗賞景';
+    if (tod === 'night') return '🌿 賞景中 🌙';
+    if (weather === 'rain') return '🌿 賞景中 🌧️';
+    if (weather === 'cloudy') return '🌿 賞景中 ☁️';
+    return '🌿 賞景中 ☀️';
   }
 
   function refreshCatPoseBubble() {
     if (!el.catMiniBubble) return;
     if (scene.cat.state === 'brewing') {
-      el.catMiniBubble.textContent = '🍵 正在泡茶...';
+      el.catMiniBubble.textContent = '🍵 泡茶中';
       el.catMiniBubble.hidden = false;
     } else if (scene.cat.state === 'window') {
       el.catMiniBubble.textContent = getWindowWeatherBubble();
       el.catMiniBubble.hidden = false;
-    } else if (scene.cat.state === 'chair') {
-      el.catMiniBubble.textContent = '🪑 吊椅晃呀晃～';
+    } else if (scene.cat.state === 'swinging') {
+      el.catMiniBubble.textContent = '💤 晃晃吊椅';
       el.catMiniBubble.hidden = false;
     } else {
       el.catMiniBubble.hidden = true;
     }
   }
 
-  function moveCatToSpot(spotName, customX = null, durationMs = 2200, onArrive = null) {
+  function moveCatToSpot(spotName, customX = null, durationMs = 3500, onArrive = null) {
     const cfg = SPOT_CONFIG[spotName] || SPOT_CONFIG.walk;
-    const targetX = spotName === 'walk'
-      ? Math.max(25, Math.min(68, customX !== null ? customX : (25 + Math.random() * 43)))
-      : cfg.xPct;
+    let targetX = cfg.xPct;
+    if (spotName === 'walk') {
+      targetX = customX !== null ? customX : (scene.cat.xPct > 46 ? 27 + Math.random() * 14 : 52 + Math.random() * 15);
+      targetX = Math.max(25, Math.min(68, targetX));
+    }
     const targetY = cfg.yPct;
     const targetScale = cfg.scale;
 
@@ -619,7 +597,7 @@
     el.catActor.classList.toggle('is-facing-left', scene.cat.dir < 0);
     el.catActor.classList.toggle('is-picking', spotName === 'cabinet');
     el.catActor.classList.add('is-walking');
-    el.catActor.classList.remove('is-brewing', 'is-window', 'is-chair');
+    el.catActor.classList.remove('is-idle', 'is-brewing', 'is-window', 'is-swinging');
     if (el.catMiniBubble) el.catMiniBubble.hidden = true;
 
     el.catActor.style.left = `${targetX.toFixed(1)}%`;
@@ -629,15 +607,17 @@
     clearTimeout(scene.catActionTimer);
     scene.catActionTimer = setTimeout(() => {
       el.catActor.classList.remove('is-walking', 'is-picking');
-      scene.cat.state = spotName === 'cabinet' ? 'idle' : spotName;
+      scene.cat.state = (spotName === 'cabinet' || spotName === 'walk') ? 'idle' : spotName;
 
       if (spotName === 'brewing') el.catActor.classList.add('is-brewing');
       else if (spotName === 'window') {
         el.catActor.classList.add('is-window');
-        el.catActor.classList.toggle('is-facing-left', true);
-      } else if (spotName === 'chair') {
-        el.catActor.classList.add('is-chair');
-        el.catActor.classList.toggle('is-facing-left', true);
+        el.catActor.classList.add('is-facing-left');
+      } else if (spotName === 'swinging') {
+        el.catActor.classList.add('is-swinging');
+        el.catActor.classList.add('is-facing-left');
+      } else {
+        el.catActor.classList.add('is-idle');
       }
 
       refreshCatPoseBubble();
@@ -645,24 +625,23 @@
     }, durationMs);
   }
 
-  function scheduleCatWander() {
+  function scheduleCatWander(immediateFirst = false) {
     clearTimeout(scene.catWanderTimer);
-    const delay = 10000 + Math.random() * 5000;
+    const delay = immediateFirst ? 400 : (8000 + Math.random() * 4000);
     scene.catWanderTimer = setTimeout(() => {
       if (scene.cat.state !== 'picking') {
-        const spots = ['walk', 'brewing', 'window', 'chair'];
-        const candidates = spots.filter((s) => s === 'walk' || s !== scene.cat.state);
-        const nextSpot = candidates[Math.floor(Math.random() * candidates.length)];
+        const nextSpot = CYCLE_ORDER[cycleIndex % CYCLE_ORDER.length];
+        cycleIndex += 1;
         moveCatToSpot(nextSpot);
       }
-      scheduleCatWander();
+      scheduleCatWander(false);
     }, delay);
   }
 
   function triggerCatBrew(teaName = '') {
     if (teaName) setCatBubbleText(`正在溫壺沖泡「${teaName}」⋯⋯`);
-    moveCatToSpot('brewing', null, 1900);
-    scheduleCatWander();
+    moveCatToSpot('brewing', null, 3500);
+    scheduleCatWander(false);
   }
 
   function triggerCatPickTea(onPicked) {
@@ -670,7 +649,7 @@
     moveCatToSpot('cabinet', null, 1300, () => {
       if (typeof onPicked === 'function') onPicked();
     });
-    scheduleCatWander();
+    scheduleCatWander(false);
   }
 
   function animateScene() {
@@ -1089,102 +1068,6 @@
     ctx.restore();
   }
 
-  function drawTeaCat(ctx, x, y, size, cat, outfit) {
-    ctx.save();
-    ctx.translate(x, y);
-    const s = size / 60;
-    ctx.scale(s, s);
-
-    ctx.strokeStyle = '#6E6C67';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-12, 10);
-    ctx.quadraticCurveTo(-28, 4, -24, -10);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#2C302E';
-    ctx.lineWidth = 1.8;
-
-    if (outfit.mode === 'pajama') {
-      ctx.fillStyle = outfit.palette.main;
-      ctx.beginPath(); ctx.roundRect(-14, -8, 28, 26, 10); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = outfit.palette.trim;
-      ctx.beginPath(); ctx.roundRect(-8, -8, 16, 5, 2); ctx.fill();
-      if (outfit.sub === 'plush') {
-        ctx.beginPath(); ctx.arc(-11, 16, 4, 0, Math.PI * 2); ctx.arc(0, 17, 4, 0, Math.PI * 2); ctx.arc(11, 16, 4, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (outfit.hasCoat === 'none') {
-      ctx.fillStyle = '#B8B5AE';
-      ctx.beginPath(); ctx.roundRect(-13, -8, 26, 25, 10); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#F8FAFC';
-      ctx.beginPath(); ctx.ellipse(2, 4, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
-    } else {
-      const width = outfit.hasCoat === 'thick' ? 30 : 26;
-      ctx.fillStyle = outfit.palette.coat;
-      ctx.beginPath(); ctx.roundRect(-width / 2, -8, width, 26, 9); ctx.fill(); ctx.stroke();
-
-      if (outfit.themeKey === 'office') {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath(); ctx.moveTo(-4, -8); ctx.lineTo(4, -8); ctx.lineTo(0, 2); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = outfit.palette.scarf;
-        ctx.fillRect(-1.5, -3, 3, 12);
-      } else if (outfit.themeKey === 'zen') {
-        ctx.fillStyle = '#73573B';
-        for (let b = -6; b <= 6; b += 3) { ctx.beginPath(); ctx.arc(b, -4 + Math.abs(b) * 0.35, 1.8, 0, Math.PI * 2); ctx.fill(); }
-      } else if (outfit.themeKey === 'holmes') {
-        ctx.fillStyle = outfit.palette.accent;
-        ctx.beginPath(); ctx.roundRect(-15, -8, 30, 10, 5); ctx.fill(); ctx.stroke();
-      }
-    }
-
-    ctx.fillStyle = '#A6A39D';
-    ctx.beginPath();
-    ctx.ellipse(-6, 20, 5, 3.5, 0, 0, Math.PI * 2);
-    ctx.ellipse(6, 20, 5, 3.5, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-
-    if (outfit.hasFan) {
-      ctx.save();
-      ctx.translate(15, 2);
-      ctx.strokeStyle = '#7C6245'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -4); ctx.stroke();
-      ctx.fillStyle = '#C8B87E'; ctx.strokeStyle = '#6D623B'; ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.ellipse(0, -14, 12, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
-
-    if (outfit.hasScarf) {
-      ctx.fillStyle = outfit.palette.scarf;
-      ctx.strokeStyle = '#2C302E'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.roundRect(-13, -10, 26, 7, 3); ctx.fill(); ctx.stroke();
-      ctx.fillRect(4, -5, 6, 13); ctx.strokeRect(4, -5, 6, 13);
-    }
-
-    ctx.fillStyle = '#A6A39D'; ctx.strokeStyle = '#2C302E'; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.ellipse(0, -20, 15, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-12, -27); ctx.lineTo(-15, -39); ctx.lineTo(-4, -32); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(12, -27); ctx.lineTo(15, -39); ctx.lineTo(4, -32); ctx.closePath(); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#F8FAFC';
-    ctx.beginPath(); ctx.ellipse(2, -16, 8, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#2C302E'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(-4, -20, 4.2, 0, Math.PI * 2); ctx.arc(6, -20, 4.2, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#2C302E';
-    ctx.beginPath(); ctx.arc(-3.5, -20, 1.4, 0, Math.PI * 2); ctx.arc(6.5, -20, 1.4, 0, Math.PI * 2); ctx.fill();
-
-    if (outfit.mode === 'pajama' && outfit.hasHat) {
-      ctx.fillStyle = outfit.palette.cap; ctx.strokeStyle = '#2C302E'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(-13, -27); ctx.quadraticCurveTo(0, -48, 16, -34); ctx.lineTo(12, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(17, -34, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    } else if (outfit.mode === 'day' && outfit.hasHat) {
-      ctx.fillStyle = outfit.palette.hat; ctx.strokeStyle = '#2C302E'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(0, -28, 13, Math.PI, 0); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, -42, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
   function drawSunbeams(ctx, W, H, wx, wy, ww, wh, tod) {
     ctx.save();
     const alpha = tod === 'dusk' ? 0.14 : 0.11;
@@ -1298,6 +1181,7 @@
     loadFromStorage();
     loadCustomAssets();
     probeDefaultAssets();
+    bindCatImgFallback();
     bindNavAvatarFallback();
     bindEvents();
     initCanvas();
@@ -1311,6 +1195,15 @@
         navigator.serviceWorker.register('./service-worker.js').catch(() => {});
       });
     }
+  }
+
+  function bindCatImgFallback() {
+    if (!el.catImg) return;
+    el.catImg.addEventListener('error', () => {
+      if (!el.catImg.src.endsWith('assets/cat_default.png')) {
+        el.catImg.src = 'assets/cat_default.png';
+      }
+    });
   }
 
   function bindNavAvatarFallback() {
@@ -1547,7 +1440,7 @@
     });
     el.hotspotChair.addEventListener('click', (e) => {
       e.stopPropagation();
-      moveCatToSpot('chair');
+      moveCatToSpot('swinging');
       scheduleCatWander();
       setCatBubbleText('貓咪窩進藤編吊椅晃晃休息～');
     });

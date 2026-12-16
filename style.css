@@ -1452,9 +1452,9 @@ h1, h2, h3 {
   cursor: pointer;
   z-index: 3;
   transition:
-    left 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95),
-    top 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95),
-    transform 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+    left 3.5s ease-in-out,
+    top 3.5s ease-in-out,
+    transform 1.2s ease;
 }
 
 .cat-actor.is-picking {
@@ -1484,15 +1484,22 @@ h1, h2, h3 {
   50% { transform: translateX(-50%) translateY(-3px); }
 }
 
+.cat-shadow,
 .cat-ground-shadow {
   position: absolute;
   left: 50%;
-  bottom: 3%;
+  bottom: 2%;
   transform: translateX(-50%);
-  width: 68%;
-  height: 11%;
+  width: 72%;
+  height: 12%;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0) 74%);
+  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.30) 0%, rgba(15, 23, 42, 0) 74%);
+  pointer-events: none;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+}
+
+.cat-actor.is-walking .cat-shadow {
+  animation: cat-shadow-pulse 0.48s ease-in-out infinite;
 }
 
 .cat-sprite-inner {
@@ -1500,63 +1507,72 @@ h1, h2, h3 {
   width: 100%;
   height: 100%;
   transform-origin: 50% 90%;
-  transition: transform 0.2s ease;
+  transition: transform 0.25s ease;
 }
 
 .cat-actor.is-facing-left .cat-sprite-inner {
   transform: scaleX(-1);
 }
 
-@keyframes cat-walk-sway {
-  0%, 100% {
-    transform: rotate(-2.5deg) translateY(0);
-  }
-  50% {
-    transform: rotate(2.5deg) translateY(-3px);
-  }
+@keyframes cat-shadow-pulse {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.95; }
+  50% { transform: translateX(-50%) scale(0.88); opacity: 0.65; }
 }
 
-@keyframes cat-breathe {
-  0%, 100% {
-    transform: translateY(0) scaleY(1);
-  }
-  50% {
-    transform: translateY(-1.5px) scaleY(1.015);
-  }
+@keyframes cat-walk-sway {
+  0% { transform: translateY(0) rotate(-3deg); }
+  25% { transform: translateY(-6px) rotate(3deg); }
+  50% { transform: translateY(0) rotate(3deg); }
+  75% { transform: translateY(-6px) rotate(-3deg); }
+  100% { transform: translateY(0) rotate(-3deg); }
+}
+
+@keyframes cat-brew-nod {
+  0%, 100% { transform: translateY(0) rotate(0deg) scaleY(1); }
+  50% { transform: translateY(-2px) rotate(2.5deg) scaleY(1.018); }
+}
+
+@keyframes cat-window-tilt {
+  0%, 100% { transform: translateY(0) rotate(-2deg) scaleY(1); }
+  50% { transform: translateY(-2px) rotate(2.5deg) scaleY(1.015); }
 }
 
 @keyframes cat-chair-swing {
-  0%, 100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(3deg);
-  }
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
 }
 
-.cat-actor.is-walking .cat-img,
-.cat-actor.is-walking .cat-fallback-canvas {
-  animation: cat-walk-sway 0.46s ease-in-out infinite;
+@keyframes cat-idle-breathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-1.5px) scaleY(1.015); }
 }
 
-.cat-actor.is-brewing .cat-img,
-.cat-actor.is-brewing .cat-fallback-canvas {
-  animation: cat-breathe 2.6s ease-in-out infinite;
+.cat-actor.is-idle .cat-sprite {
+  transform-origin: 50% 100%;
+  animation: cat-idle-breathe 2.6s ease-in-out infinite;
 }
 
-.cat-actor.is-window .cat-img,
-.cat-actor.is-window .cat-fallback-canvas {
-  animation: cat-breathe 3.4s ease-in-out infinite;
+.cat-actor.is-walking .cat-sprite {
+  transform-origin: 50% 90%;
+  animation: cat-walk-sway 0.72s ease-in-out infinite;
 }
 
-.cat-actor.is-chair .cat-img,
-.cat-actor.is-chair .cat-fallback-canvas {
-  transform-origin: 50% 10%;
-  animation: cat-chair-swing 3.2s ease-in-out infinite;
+.cat-actor.is-brewing .cat-sprite {
+  transform-origin: 50% 85%;
+  animation: cat-brew-nod 2.4s ease-in-out infinite;
 }
 
-.cat-img,
-.cat-fallback-canvas {
+.cat-actor.is-window .cat-sprite {
+  transform-origin: 50% 85%;
+  animation: cat-window-tilt 3.4s ease-in-out infinite;
+}
+
+.cat-actor.is-swinging .cat-sprite {
+  transform-origin: 50% 0%;
+  animation: cat-chair-swing 3.0s ease-in-out infinite;
+}
+
+.cat-img {
   width: 100%;
   height: 100%;
   object-fit: contain;

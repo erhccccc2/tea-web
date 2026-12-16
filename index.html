@@ -81,12 +81,11 @@
           <button type="button" class="scene-hotspot" id="hotspot-chair" aria-label="右側藤編吊椅：呼叫貓咪休息" title="點擊吊椅呼叫貓咪搖晃休息"></button>
 
           <!-- 茶貓角色層（4 大互動座標 + CSS transition + scale 景深 + 家具專屬動畫） -->
-          <div class="cat-actor" id="cat-actor" role="button" tabindex="0" aria-label="點擊茶貓開啟今天喝什麼茶" style="left: 42%; top: 82%; --cat-scale: 1;">
+          <div class="cat-actor is-idle" id="cat-actor" role="button" tabindex="0" aria-label="點擊茶貓開啟今天喝什麼茶" style="left: 42%; top: 82%; --cat-scale: 1;">
             <div class="cat-mini-bubble" id="cat-mini-bubble" hidden></div>
-            <div class="cat-ground-shadow"></div>
+            <div class="cat-shadow cat-ground-shadow"></div>
             <div class="cat-sprite-inner" id="cat-sprite-inner">
-              <img id="cat-img" class="cat-img" alt="茶室貓咪" hidden />
-              <canvas id="cat-fallback-canvas" class="cat-fallback-canvas" width="140" height="160"></canvas>
+              <img id="cat-img" src="assets/cat_default.png" class="cat-img cat-sprite" alt="茶室貓咪" />
             </div>
           </div>
         </div>
