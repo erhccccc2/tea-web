@@ -2,7 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'tea_inventory_v2';
-  const ASSET_VER = '56';
+  const ASSET_VER = '57';
   let activePoseSrc = '';
   let lastPoseNightMode = null;
   const BREW_LOGS_KEY = 'tea_brew_logs_v2';
@@ -2129,22 +2129,79 @@
     const tea = teas.find((t) => t.id === id);
     if (!tea) return;
 
+    const isBrewMode = Boolean(options && options.focusBrewForm);
     const purchases = tea.purchases || [];
     const diaries = tea.diaries || [];
-    const step = getBrewStep(tea.unit).amount;
-
-    el.detailModalTitle.textContent = tea.name;
-    el.detailModalSubtitle.textContent = `${tea.category || '其他'}${tea.rawCategory && tea.rawCategory !== tea.category ? '（' + tea.rawCategory + '）' : ''} · ${tea.year ? tea.year + ' 年' : '年份未記'} · 剩餘 ${tea.weight} ${tea.unit}`;
-
+    const catColor = getCategoryColor(tea.category);
+    const packLabel = getUniquePackLabel(tea);
+    const totalInLabel = (Number(tea.totalIn) || 0) > 0 ? `${Number(tea.totalIn)} g` : '—';
+    const avgPriceLabel = (Number(tea.avgPrice) || 0) > 0 ? `HK$ ${Number(tea.avgPrice).toFixed(2)}/g` : '—';
     const detailCover = tea.coverDataUrl || tea.coverUrl || '';
-    el.detailModalBody.innerHTML = `
-      ${detailCover ? `<div class="detail-cover-banner"><img src="${escapeHtml(detailCover)}" alt="${escapeHtml(tea.name)}" /></div>` : ''}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary" id="detail-brew-btn" ${tea.weight <= 0 ? 'disabled' : ''}>🍵 填寫沖泡紀錄</button>
-        <button type="button" class="btn btn-ghost" id="detail-edit-btn">編輯茶葉資料</button>
-      </div>
 
-      <div>
+    el.detailModalTitle.textContent = isBrewMode ? '填寫沖泡紀錄' : '茶品資料卡';
+    el.detailModalSubtitle.textContent = isBrewMode
+      ? `${tea.name} · 剩餘 ${tea.weight} ${tea.unit}`
+      : `${tea.category || '其他'}${tea.rawCategory && tea.rawCategory !== tea.category ? '（' + tea.rawCategory + '）' : ''} · ${tea.year ? tea.year + ' 年' : '年份未記'}`;
+
+    const heroHtml = isBrewMode
+      ? `
+        <div class="detail-brew-banner">
+          <div>
+            <strong>${escapeHtml(tea.name)}</strong>
+            <div style="font-size:0.78rem;opacity:0.85;margin-top:2px;">剩餘 ${tea.weight} ${escapeHtml(tea.unit)} · ${escapeHtml(tea.category || '其他')}${tea.year ? ' · ' + escapeHtml(String(tea.year)) + ' 年' : ''}</div>
+          </div>
+          <button type="button" class="btn btn-ghost" id="detail-view-card-btn" style="min-height:32px;padding:4px 10px;font-size:0.78rem;flex-shrink:0;">查看資料卡</button>
+        </div>
+      `
+      : `
+        <div class="detail-hero-split">
+          <div class="detail-hero-photo">
+            ${detailCover
+              ? `<img src="${escapeHtml(detailCover)}" alt="${escapeHtml(tea.name)}" />`
+              : `
+                <div class="detail-hero-placeholder">
+                  <svg class="detail-hero-leaf" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <path d="M14 48C14 26 30 12 52 12C52 34 38 50 16 50" fill="${catColor}" fill-opacity="0.32" stroke="#5A725E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M14 50C24 40 34 30 46 18" stroke="#5A725E" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                  <span class="detail-hero-catdot" style="background-color:${catColor};"></span>
+                </div>
+              `}
+          </div>
+          <div class="detail-hero-info">
+            <h3 class="detail-hero-name">${escapeHtml(tea.name)}</h3>
+            <div class="detail-hero-badges">
+              <span class="detail-cat-badge"><span class="dot" style="background-color:${catColor};"></span>${escapeHtml(tea.category || '其他')}</span>
+              ${tea.year ? `<span class="detail-year-badge">${escapeHtml(String(tea.year))} 年</span>` : ''}
+            </div>
+            <div class="detail-hero-specs">
+              <div class="detail-hero-spec-row">
+                <span class="detail-hero-spec-label">剩餘 / 總進貨</span>
+                <span class="detail-hero-spec-val">${tea.weight} ${escapeHtml(tea.unit)} / ${totalInLabel}</span>
+              </div>
+              <div class="detail-hero-spec-row">
+                <span class="detail-hero-spec-label">平均單價</span>
+                <span class="detail-hero-spec-val">${avgPriceLabel}</span>
+              </div>
+              <div class="detail-hero-spec-row">
+                <span class="detail-hero-spec-label">購買店舖</span>
+                <span class="detail-hero-spec-val">${tea.shop ? escapeHtml(tea.shop) : '—'}</span>
+              </div>
+              <div class="detail-hero-spec-row">
+                <span class="detail-hero-spec-label">包裝形式</span>
+                <span class="detail-hero-spec-val">${escapeHtml(packLabel)}</span>
+              </div>
+            </div>
+            ${tea.notes ? `<p class="detail-hero-desc">${escapeHtml(tea.notes)}</p>` : ''}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
+              <button type="button" class="btn btn-ghost" id="detail-edit-btn" style="min-height:32px;padding:4px 12px;font-size:0.8rem;">編輯茶葉資料</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+    const diaryFormHtml = `
+      <div id="detail-diary-form-wrap" style="display:${isBrewMode ? 'block' : 'none'};">
         <h3 class="detail-section-title">新增單篇沖泡筆記</h3>
         <form id="detail-diary-form" class="inline-diary-form">
           <div class="form-row">
@@ -2153,7 +2210,7 @@
               <input type="date" id="diary-date" value="${new Date().toISOString().slice(0, 10)}" />
             </div>
             <div class="form-group">
-              <label for="diary-dose">投茶量 (g)</label>
+              <label for="diary-dose">消耗茶量(g)</label>
               <input type="number" id="diary-dose" value="5" min="0" step="any" />
             </div>
           </div>
@@ -2175,12 +2232,14 @@
           </div>
           <div class="form-group">
             <label for="diary-notes">口感筆記</label>
-            <textarea id="diary-notes" rows="2" placeholder="記錄香氣、湯感與回甘表現⋯"></textarea>
+            <textarea id="diary-notes" rows="3" placeholder="記錄香氣、湯感與回甘表現⋯"></textarea>
           </div>
           <button type="submit" class="btn btn-primary">儲存沖泡紀錄</button>
         </form>
       </div>
+    `;
 
+    const historyHtml = `
       <div>
         <h3 class="detail-section-title">購買記錄明細（${purchases.length} 筆，點擊列展開完整細節）</h3>
         ${purchases.length === 0 ? '<p style="font-size:0.84rem;color:#94A3B8;margin:0;">暫無明細（可直接編輯或透過 Notion 同步匯入）。</p>' : `
@@ -2259,132 +2318,138 @@
       </div>
     `;
 
-    el.detailModalBody.querySelectorAll('.accordion-row[data-purchase-idx]').forEach((row) => {
-      row.addEventListener('click', () => {
-        const idx = row.getAttribute('data-purchase-idx');
-        const detailRow = el.detailModalBody.querySelector(`[data-purchase-detail="${idx}"]`);
-        if (detailRow) detailRow.hidden = !detailRow.hidden;
-      });
-    });
+    el.detailModalBody.innerHTML = `${heroHtml}${diaryFormHtml}${isBrewMode ? '' : historyHtml}`;
 
-    el.detailModalBody.querySelectorAll('.accordion-diary-item[data-diary-idx]').forEach((item) => {
-      item.addEventListener('click', (e) => {
-        if (e.target.closest('.diary-inline-edit') || e.target.closest('.btn-edit-diary')) return;
-        const idx = item.getAttribute('data-diary-idx');
-        const body = item.querySelector(`[data-diary-detail="${idx}"]`);
-        if (body) body.hidden = !body.hidden;
-      });
-    });
-
-    el.detailModalBody.querySelectorAll('.btn-edit-diary').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const dIdx = Number(btn.getAttribute('data-edit-diary'));
-        const d = tea.diaries[dIdx];
-        const box = el.detailModalBody.querySelector(`[data-diary-edit-box="${dIdx}"]`);
-        if (!d || !box) return;
-        box.hidden = false;
-        box.innerHTML = `
-          <div class="form-row">
-            <div class="form-group">
-              <label>沖泡日期</label>
-              <input type="date" class="edit-d-date" value="${escapeHtml(d.date || '')}" />
-            </div>
-            <div class="form-group">
-              <label>投茶量 (g)</label>
-              <input type="number" class="edit-d-dose" value="${d.dose || 5}" min="0" step="any" />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>茶具</label>
-              <input type="text" class="edit-d-teaware" value="${escapeHtml(d.teaware || d.temp || '')}" />
-            </div>
-            <div class="form-group">
-              <label>包裝</label>
-              <input type="text" class="edit-d-selection" list="diary-pack-options" value="${escapeHtml(d.selection || d.time || '')}" />
-            </div>
-          </div>
-          <div class="form-group">
-            <label>口感筆記</label>
-            <textarea class="edit-d-notes" rows="3">${escapeHtml(d.notes || '')}</textarea>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-primary btn-save-d-edit" style="min-height:32px;padding:4px 12px;font-size:0.82rem;">儲存修改</button>
-            <button type="button" class="btn btn-ghost btn-cancel-d-edit" style="min-height:32px;padding:4px 12px;font-size:0.82rem;">取消</button>
-          </div>
-        `;
-        box.querySelector('.btn-cancel-d-edit').addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          box.hidden = true;
-        });
-        box.querySelector('.btn-save-d-edit').addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          const tIdx = teas.findIndex((t) => t.id === tea.id);
-          if (tIdx === -1) return;
-          teas[tIdx].diaries[dIdx] = {
-            ...teas[tIdx].diaries[dIdx],
-            date: box.querySelector('.edit-d-date').value || d.date,
-            dose: Math.max(0, Number(box.querySelector('.edit-d-dose').value) || 0),
-            teaware: box.querySelector('.edit-d-teaware').value.trim(),
-            selection: box.querySelector('.edit-d-selection').value.trim(),
-            notes: box.querySelector('.edit-d-notes').value.trim()
-          };
-          teas[tIdx].updatedAt = Date.now();
-          saveToStorage();
-          renderAll();
-          openDetailModal(tea.id);
-          showToast('已更新沖泡筆記。');
+    if (!isBrewMode) {
+      el.detailModalBody.querySelectorAll('.accordion-row[data-purchase-idx]').forEach((row) => {
+        row.addEventListener('click', () => {
+          const idx = row.getAttribute('data-purchase-idx');
+          const detailRow = el.detailModalBody.querySelector(`[data-purchase-detail="${idx}"]`);
+          if (detailRow) detailRow.hidden = !detailRow.hidden;
         });
       });
-    });
 
-    const focusDiaryForm = () => {
-      const form = document.getElementById('detail-diary-form');
-      const doseInput = document.getElementById('diary-dose');
-      if (form) {
-        form.classList.add('is-highlighted');
-        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => form.classList.remove('is-highlighted'), 2200);
+      el.detailModalBody.querySelectorAll('.accordion-diary-item[data-diary-idx]').forEach((item) => {
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.diary-inline-edit') || e.target.closest('.btn-edit-diary')) return;
+          const idx = item.getAttribute('data-diary-idx');
+          const body = item.querySelector(`[data-diary-detail="${idx}"]`);
+          if (body) body.hidden = !body.hidden;
+        });
+      });
+
+      el.detailModalBody.querySelectorAll('.btn-edit-diary').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const dIdx = Number(btn.getAttribute('data-edit-diary'));
+          const d = tea.diaries[dIdx];
+          const box = el.detailModalBody.querySelector(`[data-diary-edit-box="${dIdx}"]`);
+          if (!d || !box) return;
+          box.hidden = false;
+          box.innerHTML = `
+            <div class="form-row">
+              <div class="form-group">
+                <label>沖泡日期</label>
+                <input type="date" class="edit-d-date" value="${escapeHtml(d.date || '')}" />
+              </div>
+              <div class="form-group">
+                <label>消耗茶量(g)</label>
+                <input type="number" class="edit-d-dose" value="${d.dose || 5}" min="0" step="any" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>茶具</label>
+                <input type="text" class="edit-d-teaware" value="${escapeHtml(d.teaware || d.temp || '')}" />
+              </div>
+              <div class="form-group">
+                <label>包裝</label>
+                <input type="text" class="edit-d-selection" list="diary-pack-options" value="${escapeHtml(d.selection || d.time || '')}" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>口感筆記</label>
+              <textarea class="edit-d-notes" rows="3">${escapeHtml(d.notes || '')}</textarea>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn-primary btn-save-d-edit" style="min-height:32px;padding:4px 12px;font-size:0.82rem;">儲存修改</button>
+              <button type="button" class="btn btn-ghost btn-cancel-d-edit" style="min-height:32px;padding:4px 12px;font-size:0.82rem;">取消</button>
+            </div>
+          `;
+          box.querySelector('.btn-cancel-d-edit').addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            box.hidden = true;
+          });
+          box.querySelector('.btn-save-d-edit').addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const tIdx = teas.findIndex((t) => t.id === tea.id);
+            if (tIdx === -1) return;
+            teas[tIdx].diaries[dIdx] = {
+              ...teas[tIdx].diaries[dIdx],
+              date: box.querySelector('.edit-d-date').value || d.date,
+              dose: Math.max(0, Number(box.querySelector('.edit-d-dose').value) || 0),
+              teaware: box.querySelector('.edit-d-teaware').value.trim(),
+              selection: box.querySelector('.edit-d-selection').value.trim(),
+              notes: box.querySelector('.edit-d-notes').value.trim()
+            };
+            teas[tIdx].updatedAt = Date.now();
+            saveToStorage();
+            renderAll();
+            openDetailModal(tea.id);
+            showToast('已更新沖泡筆記。');
+          });
+        });
+      });
+
+      const editBtn = document.getElementById('detail-edit-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', () => {
+          closeModal('detail-modal');
+          openTeaModal(tea.id);
+        });
       }
-      if (doseInput) setTimeout(() => { doseInput.focus(); doseInput.select(); }, 250);
-    };
-    document.getElementById('detail-brew-btn').addEventListener('click', focusDiaryForm);
-    document.getElementById('detail-edit-btn').addEventListener('click', () => {
-      closeModal('detail-modal');
-      openTeaModal(tea.id);
-    });
-    document.getElementById('detail-diary-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const date = document.getElementById('diary-date').value || new Date().toISOString().slice(0, 10);
-      const dose = Math.max(0, Number(document.getElementById('diary-dose').value) || 0);
-      const teaware = document.getElementById('diary-teaware').value.trim();
-      const selection = document.getElementById('diary-selection').value.trim();
-      const notes = document.getElementById('diary-notes').value.trim();
-
-      const idx = teas.findIndex((t) => t.id === tea.id);
-      if (idx === -1) return;
-      const target = teas[idx];
-      const nextWeight = target.unit === 'g' ? Math.max(0, Number((target.weight - dose).toFixed(2))) : target.weight;
-      target.diaries.unshift({ date, dose, teaware, selection, notes });
-      target.weight = nextWeight;
-      target.updatedAt = Date.now();
-
-      const ts = new Date(date).getTime();
-      if (!Number.isNaN(ts)) brewLogs.push(ts);
-      saveToStorage();
-      renderAll();
-      triggerCatBrew(target.name);
-      if (syncConfig.autoPush && syncConfig.gasUrl) {
-        pushBrewToNotion(target, { date, dose, teaware, selection, notes });
+    } else {
+      const viewCardBtn = document.getElementById('detail-view-card-btn');
+      if (viewCardBtn) {
+        viewCardBtn.addEventListener('click', () => openDetailModal(tea.id));
       }
-      openDetailModal(tea.id);
-      showToast('已新增沖泡日記並更新庫存。');
-    });
+    }
+
+    const diaryForm = document.getElementById('detail-diary-form');
+    if (diaryForm) {
+      diaryForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('diary-date').value || new Date().toISOString().slice(0, 10);
+        const dose = Math.max(0, Number(document.getElementById('diary-dose').value) || 0);
+        const teaware = document.getElementById('diary-teaware').value.trim();
+        const selection = document.getElementById('diary-selection').value.trim();
+        const notes = document.getElementById('diary-notes').value.trim();
+
+        const idx = teas.findIndex((t) => t.id === tea.id);
+        if (idx === -1) return;
+        const target = teas[idx];
+        const nextWeight = target.unit === 'g' ? Math.max(0, Number((target.weight - dose).toFixed(2))) : target.weight;
+        target.diaries.unshift({ date, dose, teaware, selection, notes });
+        target.weight = nextWeight;
+        target.updatedAt = Date.now();
+
+        const ts = new Date(date).getTime();
+        if (!Number.isNaN(ts)) brewLogs.push(ts);
+        saveToStorage();
+        renderAll();
+        triggerCatBrew(target.name);
+        if (syncConfig.autoPush && syncConfig.gasUrl) {
+          pushBrewToNotion(target, { date, dose, teaware, selection, notes });
+        }
+        closeModal('detail-modal');
+        showToast('已儲存沖泡紀錄並扣減庫存。');
+      });
+    }
 
     openModal('detail-modal');
-    if (options && options.focusBrewForm) {
-      setTimeout(focusDiaryForm, 120);
+    if (isBrewMode) {
+      const doseInput = document.getElementById('diary-dose');
+      if (doseInput) setTimeout(() => { doseInput.focus(); doseInput.select(); }, 120);
     }
   }
 
