@@ -31,25 +31,26 @@ function cleanDatabaseId(raw) {
 }
 
 function doGet(e) {
+  const callback = (e && e.parameter && e.parameter.callback) ? String(e.parameter.callback).trim() : '';
   try {
     const cfg = getCleanConfig();
     const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';
 
     if (!cfg.pin || pin !== cfg.pin) {
-      return jsonResponse({ ok: false, error: '安全驗證碼 (PIN) 錯誤，請確認與 Code.gs 中的 SYNC_PIN 一致。' });
+      return respondOutput({ ok: false, error: '安全驗證碼 (PIN) 錯誤，請確認與 Code.gs 中的 SYNC_PIN 一致。' }, callback);
     }
     if (!cfg.token || cfg.token.indexOf('請替換') !== -1) {
-      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入有效的 NOTION_TOKEN。' });
+      return respondOutput({ ok: false, error: '尚未在 Code.gs 填入有效的 NOTION_TOKEN。' }, callback);
     }
     if (!cfg.teaDbId) {
-      return jsonResponse({ ok: false, error: '尚未在 Code.gs 填入茶品庫資料庫 ID (TEA_DB_ID)。' });
+      return respondOutput({ ok: false, error: '尚未在 Code.gs 填入茶品庫資料庫 ID (TEA_DB_ID)。' }, callback);
     }
 
     const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);
     const purchases = cfg.purchaseDbId ? queryAllPages(cfg.purchaseDbId, cfg.token).map(formatGenericPage) : [];
     const diaries = cfg.brewDbId ? queryAllPages(cfg.brewDbId, cfg.token).map(formatGenericPage) : [];
 
-    return jsonResponse({
+    return respondOutput({
       ok: true,
       syncedAt: new Date().toISOString(),
       counts: {
@@ -60,10 +61,20 @@ function doGet(e) {
       masters: masters,
       purchases: purchases,
       diaries: diaries
-    });
+    }, callback);
   } catch (err) {
-    return jsonResponse({ ok: false, error: err.message || String(err) });
+    return respondOutput({ ok: false, error: err.message || String(err) }, callback);
   }
+}
+
+function respondOutput(obj, callback) {
+  const safeCb = String(callback || '').replace(/[^a-zA-Z0-9_.$]/g, '');
+  if (safeCb) {
+    return ContentService
+      .createTextOutput(safeCb + '(' + JSON.stringify(obj) + ')')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return jsonResponse(obj);
 }
 
 function doPost(e) {

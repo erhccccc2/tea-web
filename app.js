@@ -2,6 +2,8 @@
   'use strict';
 
   const STORAGE_KEY = 'tea_inventory_v2';
+  const ASSET_VER = '49';
+  let activeSofaLieSrc = 'assets/cat_sofa.png?v=49';
   const BREW_LOGS_KEY = 'tea_brew_logs_v2';
   const ASSETS_KEY = 'tea_custom_assets_v2';
   const DEFAULT_COORDS = { lat: 22.3193, lon: 114.1694, label: '香港（預設）' };
@@ -598,53 +600,69 @@
     return { slot, label: base.name, ...base };
   }
 
+  function withAssetVer(url) {
+    if (!url || /^data:|^blob:/i.test(url)) return url;
+    return url.includes('?') ? url : `${url}?v=${ASSET_VER}`;
+  }
+
+  function pickSofaLieImage() {
+    if (customAssets.catSlots && customAssets.catSlots.sofa) {
+      activeSofaLieSrc = customAssets.catSlots.sofa;
+      return activeSofaLieSrc;
+    }
+    const pool = ['assets/cat_sofa.png'];
+    if (probedAssets.catUrls.sofa_2) pool.push('assets/cat_sofa_2.png');
+    activeSofaLieSrc = withAssetVer(pool[Math.floor(Math.random() * pool.length)]);
+    return activeSofaLieSrc;
+  }
+
   function resolveCatImageUrl(slot, pose = 'standing') {
+    // 非站立挑茶動作一律鎖定專屬動作圖，絕不被天氣換裝覆蓋
+    if (pose === 'brewing') {
+      return (customAssets.catSlots && customAssets.catSlots.brewing) || withAssetVer('assets/cat_brewing.png');
+    }
+    if (pose === 'sitting') {
+      return (customAssets.catSlots && customAssets.catSlots.sitting) || withAssetVer('assets/cat_sitting.png');
+    }
     if (pose === 'window_gaze') {
-      if (customAssets.catSlots && customAssets.catSlots.window_gaze) return customAssets.catSlots.window_gaze;
-      if (probedAssets.catUrls.window_gaze) return probedAssets.catUrls.window_gaze;
+      return (customAssets.catSlots && customAssets.catSlots.window_gaze) || withAssetVer('assets/cat_window_gaze.png');
+    }
+    if (pose === 'sofa') {
+      return activeSofaLieSrc || withAssetVer('assets/cat_sofa.png');
     }
     if (pose === 'read' || pose === 'window_read') {
       const hour = getEffectiveHour();
       const isNightPajama = hour >= 22 || hour < 10;
       if (isNightPajama) {
-        if (customAssets.catSlots && customAssets.catSlots.pajama_read) return customAssets.catSlots.pajama_read;
-        if (probedAssets.catUrls.pajama_read) return probedAssets.catUrls.pajama_read;
+        return (customAssets.catSlots && customAssets.catSlots.pajama_read) || withAssetVer('assets/cat_pajama_read.png');
       }
-      if (customAssets.catSlots && customAssets.catSlots.window_read) return customAssets.catSlots.window_read;
-      if (probedAssets.catUrls.window_read) return probedAssets.catUrls.window_read;
-      if (customAssets.catSlots && customAssets.catSlots.sitting) return customAssets.catSlots.sitting;
-      if (probedAssets.catUrls.sitting) return probedAssets.catUrls.sitting;
+      return (customAssets.catSlots && customAssets.catSlots.window_read) || withAssetVer('assets/cat_window_read.png');
     }
-    if (pose === 'sofa') {
-      if (customAssets.catSlots && customAssets.catSlots.sofa) return customAssets.catSlots.sofa;
-      if (probedAssets.catUrls.sofa) return probedAssets.catUrls.sofa;
-      if (customAssets.catSlots && customAssets.catSlots.sitting) return customAssets.catSlots.sitting;
-      if (probedAssets.catUrls.sitting) return probedAssets.catUrls.sitting;
-    }
-    if (pose === 'brewing') {
-      if (customAssets.catSlots && customAssets.catSlots.brewing) return customAssets.catSlots.brewing;
-      if (probedAssets.catUrls.brewing) return probedAssets.catUrls.brewing;
-    }
-    if (pose === 'sitting') {
-      if (customAssets.catSlots && customAssets.catSlots.sitting) return customAssets.catSlots.sitting;
-      if (probedAssets.catUrls.sitting) return probedAssets.catUrls.sitting;
-    }
+    // 只有左側茶櫃前站立挑茶 (standing) 才依天氣/時段換裝
     if (customAssets.catSlots && customAssets.catSlots[slot]) {
       return customAssets.catSlots[slot];
     }
     if (probedAssets.catUrls[slot]) {
-      return probedAssets.catUrls[slot];
+      return withAssetVer(probedAssets.catUrls[slot]);
     }
     if (slot === 'pajama_summer' && probedAssets.catUrls.pajama) {
-      return probedAssets.catUrls.pajama;
+      return withAssetVer(probedAssets.catUrls.pajama);
     }
     if (customAssets.catSlots && customAssets.catSlots.default) {
       return customAssets.catSlots.default;
     }
-    return 'assets/cat_default.png';
+    return withAssetVer('assets/cat_default.png');
   }
 
   function syncCatVisuals() {
+    if (!el.catImg) return;
+    // 單一實體保護：確保容器內僅有唯一一張貓咪立繪，絕無鬼影疊圖
+    const spriteWrap = document.getElementById('cat-sprite-inner');
+    if (spriteWrap && spriteWrap.children.length > 1) {
+      Array.from(spriteWrap.children).forEach((child) => {
+        if (child !== el.catImg) child.remove();
+      });
+    }
     const outfit = getOutfitConfig();
     const spotCfg = SPOT_CONFIG[scene.cat.state] || SPOT_CONFIG.rug_sit;
     const imgSrc = resolveCatImageUrl(outfit.slot, spotCfg.pose || 'standing');
@@ -722,20 +740,18 @@
   }
 
   const SPOT_CONFIG = {
-    sofa_sit:       { left: 86, top: 84, scale: 0.85, flipX: false, pose: 'sitting',     bubble: '🐾 梳化小憩' },
-    sofa_lie:       { left: 84, top: 77, scale: 0.86, flipX: false, pose: 'sofa',        bubble: '🛋️ 梳化懶洋洋' },
-    sofa_read:      { left: 85, top: 82, scale: 0.84, flipX: false, pose: 'read',        bubble: '📖 梳化閱讀中' },
-    win_left_sit:   { left: 39, top: 68, scale: 0.74, flipX: false, pose: 'sitting',     bubble: '🌿 左窗枕小憩' },
-    win_left_read:  { left: 41, top: 67, scale: 0.75, flipX: false, pose: 'read',        bubble: '📖 左窗枕閱讀' },
-    win_right_sit:  { left: 59, top: 68, scale: 0.74, flipX: true,  pose: 'sitting',     bubble: '🌤️ 右窗枕發呆' },
-    win_right_read: { left: 57, top: 67, scale: 0.75, flipX: true,  pose: 'read',        bubble: '📚 右窗枕看書' },
-    win_floor_gaze: { left: 44, top: 76, scale: 0.82, flipX: false, pose: 'window_gaze', bubble: '🌿 望窗沈思' },
-    cabinet_stand:  { left: 26, top: 82, scale: 0.95, flipX: true,  pose: 'standing',    bubble: '🔍 挑一款好茶' },
-    cabinet_sit:    { left: 28, top: 84, scale: 0.92, flipX: true,  pose: 'sitting',     bubble: '🗄️ 盤點茶庫' },
     brewing:        { left: 47, top: 75, scale: 0.88, flipX: false, pose: 'brewing',     bubble: '🍵 專心泡茶' },
     swinging:       { left: 74, top: 69, scale: 0.80, flipX: true,  pose: 'sitting',     bubble: '💤 吊椅小憩' },
+    sofa_lie:       { left: 84, top: 77, scale: 0.86, flipX: false, pose: 'sofa',        bubble: '🛋️ 梳化懶洋洋' },
+    sofa_sit:       { left: 86, top: 84, scale: 0.85, flipX: false, pose: 'sitting',     bubble: '🐾 梳化小憩' },
+    sofa_read:      { left: 85, top: 82, scale: 0.84, flipX: false, pose: 'read',        bubble: '📖 梳化閱讀中' },
+    win_left_read:  { left: 41, top: 67, scale: 0.75, flipX: false, pose: 'read',        bubble: '📖 左窗枕閱讀' },
+    win_right_read: { left: 57, top: 67, scale: 0.75, flipX: true,  pose: 'read',        bubble: '📚 右窗枕看書' },
+    win_pillow_sit: { left: 39, top: 68, scale: 0.74, flipX: false, pose: 'sitting',     bubble: '🌿 靠枕小憩' },
+    win_floor_gaze: { left: 44, top: 76, scale: 0.82, flipX: false, pose: 'window_gaze', bubble: '🌿 望窗沈思' },
+    rug_sofa_read:  { left: 72, top: 90, scale: 0.96, flipX: false, pose: 'read',        bubble: '📖 地毯悠閒看書' },
     rug_sit:        { left: 34, top: 88, scale: 0.95, flipX: false, pose: 'sitting',     bubble: '🐾 悠閒發呆' },
-    rug_sofa_read:  { left: 72, top: 90, scale: 0.96, flipX: false, pose: 'read',        bubble: '📖 地毯悠閒看書' }
+    cabinet_stand:  { left: 26, top: 82, scale: 0.95, flipX: true,  pose: 'standing',    bubble: '🔍 挑一款好茶' }
   };
 
   function refreshCatPoseBubble() {
@@ -765,6 +781,9 @@
     if (spotName === 'swinging') el.catActor.classList.add('is-swinging');
     el.catActor.classList.toggle('is-facing-left', Boolean(cfg.flipX));
 
+    if (spotName === 'sofa_lie') {
+      pickSofaLieImage();
+    }
     syncCatVisuals();
     refreshCatPoseBubble();
   }
@@ -1518,7 +1537,11 @@
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+        navigator.serviceWorker.register('./service-worker.js').then((registration) => {
+          if (registration && typeof registration.update === 'function') {
+            registration.update().catch(() => {});
+          }
+        }).catch(() => {});
       });
     }
   }
@@ -1526,8 +1549,15 @@
   function bindCatImgFallback() {
     if (!el.catImg) return;
     el.catImg.addEventListener('error', () => {
-      if (!el.catImg.src.endsWith('assets/cat_default.png')) {
-        el.catImg.src = 'assets/cat_default.png';
+      const currentSrc = el.catImg.getAttribute('src') || '';
+      if (currentSrc.includes('cat_sofa_2.png')) {
+        activeSofaLieSrc = withAssetVer('assets/cat_sofa.png');
+        el.catImg.src = activeSofaLieSrc;
+        lastAppliedCatSrc = activeSofaLieSrc;
+      } else if (!currentSrc.includes('cat_default.png')) {
+        const defSrc = withAssetVer('assets/cat_default.png');
+        el.catImg.src = defSrc;
+        lastAppliedCatSrc = defSrc;
       }
     });
   }
@@ -1550,16 +1580,16 @@
   function probeDefaultAssets() {
     const bgProbe = new Image();
     bgProbe.onload = () => { probedAssets.bgImg = bgProbe; };
-    bgProbe.src = 'assets/tearoom-bg.png';
+    bgProbe.src = withAssetVer('assets/tearoom-bg.png');
 
     const nightBgProbe = new Image();
     nightBgProbe.onload = () => { probedAssets.nightBgImg = nightBgProbe; };
-    nightBgProbe.src = 'assets/tearoom-night.png';
+    nightBgProbe.src = withAssetVer('assets/tearoom-night.png');
 
-    const extraPoses = ['window_gaze', 'window_read', 'pajama_read', 'sofa'];
+    const extraPoses = ['window_gaze', 'window_read', 'pajama_read', 'sofa', 'sofa_2'];
     const allSlots = [...new Set([...Object.keys(OUTFIT_SLOTS), ...extraPoses])];
     allSlots.forEach((slot) => {
-      const url = `assets/cat_${slot}.png`;
+      const url = withAssetVer(`assets/cat_${slot}.png`);
       const img = new Image();
       img.onload = () => {
         probedAssets.catUrls[slot] = url;
@@ -1805,7 +1835,7 @@
       e.stopPropagation();
       openCabinetModal();
     });
-    const WIN_CYCLE = ['win_left_sit', 'win_left_read', 'win_right_sit', 'win_right_read', 'win_floor_gaze'];
+    const WIN_CYCLE = ['win_left_read', 'win_right_read', 'win_pillow_sit', 'win_floor_gaze'];
     el.hotspotWindow.addEventListener('click', (e) => {
       e.stopPropagation();
       const idx = WIN_CYCLE.indexOf(scene.cat.state);
@@ -3228,7 +3258,7 @@
   // =========================================================
   // 7. Notion API 雙向同步、批次前綴清洗、欄位對照與封面圖快取
   // =========================================================
-  const CODE_GS_TEMPLATE = "/**\n * \u8336\u5ba4\u85cf\u73cd\uff5cNotion \u4e09\u8868\u96d9\u5411\u540c\u6b65\u6a4b\u6a11 (Google Apps Script)\n * \u5c0d\u61c9\u8cc7\u6599\u5eab\uff1a\u8336\u54c1\u5eab (TEA_DB_ID)\u3001\u8cfc\u8cb7\u8a18\u9304 (PURCHASE_DB_ID)\u3001\u98f2\u8336\u5831\u544a (BREW_DB_ID)\n */\nconst CONFIG = {\n  NOTION_TOKEN: 'secret_\u8acb\u66ff\u63db\u70ba\u60a8\u7684Notion_Token',\n  TEA_DB_ID: '\u8acb\u66ff\u63db\u70ba\u8336\u54c1\u5eab_32\u4f4d_Database_ID',\n  PURCHASE_DB_ID: '\u8acb\u66ff\u63db\u70ba\u8cfc\u8cb7\u8a18\u9304_32\u4f4d_Database_ID',\n  BREW_DB_ID: '\u8acb\u66ff\u63db\u70ba\u98f2\u8336\u5831\u544a_32\u4f4d_Database_ID',\n  SYNC_PIN: '1234'\n};\n\nconst NOTION_VERSION = '2022-06-28';\n\nfunction getCleanConfig() {\n  return {\n    token: String(CONFIG.NOTION_TOKEN || '').trim(),\n    teaDbId: cleanDatabaseId(CONFIG.TEA_DB_ID),\n    purchaseDbId: cleanDatabaseId(CONFIG.PURCHASE_DB_ID),\n    brewDbId: cleanDatabaseId(CONFIG.BREW_DB_ID),\n    pin: String(CONFIG.SYNC_PIN || '').trim()\n  };\n}\n\nfunction cleanDatabaseId(raw) {\n  const s = String(raw || '').trim();\n  if (!s || s.indexOf('\u8acb\u66ff\u63db') !== -1) return '';\n  const match = s.match(/([a-f0-9]{32})/i);\n  if (match) return match[1];\n  return s.replace(/-/g, '');\n}\n\nfunction doGet(e) {\n  try {\n    const cfg = getCleanConfig();\n    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';\n\n    if (!cfg.pin || pin !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '\u5b89\u5168\u9a57\u8b49\u78bc (PIN) \u932f\u8aa4\uff0c\u8acb\u78ba\u8a8d\u8207 Code.gs \u4e2d\u7684 SYNC_PIN \u4e00\u81f4\u3002' });\n    }\n    if (!cfg.token || cfg.token.indexOf('\u8acb\u66ff\u63db') !== -1) {\n      return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u586b\u5165\u6709\u6548\u7684 NOTION_TOKEN\u3002' });\n    }\n    if (!cfg.teaDbId) {\n      return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u586b\u5165\u8336\u54c1\u5eab\u8cc7\u6599\u5eab ID (TEA_DB_ID)\u3002' });\n    }\n\n    const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);\n    const purchases = cfg.purchaseDbId ? queryAllPages(cfg.purchaseDbId, cfg.token).map(formatGenericPage) : [];\n    const diaries = cfg.brewDbId ? queryAllPages(cfg.brewDbId, cfg.token).map(formatGenericPage) : [];\n\n    return jsonResponse({\n      ok: true,\n      syncedAt: new Date().toISOString(),\n      counts: {\n        masters: masters.length,\n        purchases: purchases.length,\n        diaries: diaries.length\n      },\n      masters: masters,\n      purchases: purchases,\n      diaries: diaries\n    });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction doPost(e) {\n  try {\n    const cfg = getCleanConfig();\n    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';\n    const body = JSON.parse(rawBody);\n\n    if (!cfg.pin || String(body.pin || '').trim() !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '\u5b89\u5168\u9a57\u8b49\u78bc (PIN) \u932f\u8aa4\uff0c\u7121\u6cd5\u56de\u5beb Notion\u3002' });\n    }\n    if (!cfg.token || cfg.token.indexOf('\u8acb\u66ff\u63db') !== -1) {\n      return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u8a2d\u5b9a NOTION_TOKEN\u3002' });\n    }\n\n    if (body.action === 'add_brew') {\n      if (!cfg.brewDbId) {\n        return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u8a2d\u5b9a\u98f2\u8336\u5831\u544a\u8cc7\u6599\u5eab ID (BREW_DB_ID)\u3002' });\n      }\n      const created = createBrewDiaryPage(cfg.brewDbId, cfg.token, body);\n      return jsonResponse({ ok: true, pageId: created.id });\n    }\n\n    return jsonResponse({ ok: false, error: '\u4e0d\u652f\u63f4\u7684\u64cd\u4f5c\u985e\u578b' });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction queryAllPages(databaseId, token) {\n  if (!databaseId) return [];\n  const results = [];\n  let hasMore = true;\n  let startCursor = null;\n\n  while (hasMore) {\n    const payload = { page_size: 100 };\n    if (startCursor) payload.start_cursor = startCursor;\n\n    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload, token);\n    if (Array.isArray(res.results)) {\n      Array.prototype.push.apply(results, res.results);\n    }\n    hasMore = Boolean(res.has_more);\n    startCursor = res.next_cursor || null;\n  }\n  return results;\n}\n\nfunction formatTeaMasterPage(page) {\n  const base = formatGenericPage(page);\n  base.coverUrl = extractCoverUrl(page);\n  return base;\n}\n\nfunction formatGenericPage(page) {\n  const props = {};\n  const relations = [];\n  const relationMap = {};\n  const rawProps = page.properties || {};\n\n  Object.keys(rawProps).forEach(function (key) {\n    const prop = rawProps[key];\n    props[key] = extractPropValue(prop);\n    if (prop && prop.type === 'relation' && Array.isArray(prop.relation)) {\n      const ids = [];\n      prop.relation.forEach(function (rel) {\n        if (rel && rel.id) {\n          ids.push(rel.id);\n          if (relations.indexOf(rel.id) === -1) relations.push(rel.id);\n        }\n      });\n      relationMap[key] = ids;\n    }\n  });\n\n  return {\n    id: page.id,\n    createdTime: page.created_time || '',\n    lastEditedTime: page.last_edited_time || '',\n    relations: relations,\n    relationMap: relationMap,\n    properties: props\n  };\n}\n\nfunction extractCoverUrl(page) {\n  if (page && page.cover) {\n    if (page.cover.type === 'external' && page.cover.external && page.cover.external.url) {\n      return page.cover.external.url;\n    }\n    if (page.cover.type === 'file' && page.cover.file && page.cover.file.url) {\n      return page.cover.file.url;\n    }\n  }\n  const rawProps = (page && page.properties) ? page.properties : {};\n  const keys = Object.keys(rawProps);\n  for (var i = 0; i < keys.length; i++) {\n    const prop = rawProps[keys[i]];\n    if (prop && prop.type === 'files' && Array.isArray(prop.files) && prop.files.length > 0) {\n      const f = prop.files[0];\n      if (f.type === 'external' && f.external && f.external.url) return f.external.url;\n      if (f.type === 'file' && f.file && f.file.url) return f.file.url;\n    }\n  }\n  return '';\n}\n\nfunction extractPropValue(prop) {\n  if (!prop || !prop.type) return '';\n  switch (prop.type) {\n    case 'title':\n      return (prop.title || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'rich_text':\n      return (prop.rich_text || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'select':\n      return prop.select ? prop.select.name : '';\n    case 'status':\n      return prop.status ? prop.status.name : '';\n    case 'multi_select':\n      return (prop.multi_select || []).map(function (s) { return s.name; }).join(', ');\n    case 'number':\n      return prop.number !== null && prop.number !== undefined ? prop.number : '';\n    case 'date':\n      return prop.date && prop.date.start ? prop.date.start : '';\n    case 'url':\n      return prop.url || '';\n    case 'checkbox':\n      return prop.checkbox ? 'true' : 'false';\n    case 'formula':\n      if (!prop.formula) return '';\n      return prop.formula[prop.formula.type] !== undefined ? prop.formula[prop.formula.type] : '';\n    case 'rollup':\n      if (!prop.rollup) return '';\n      if (prop.rollup.type === 'number') {\n        return prop.rollup.number !== null && prop.rollup.number !== undefined ? prop.rollup.number : '';\n      }\n      if (prop.rollup.type === 'array') {\n        return (prop.rollup.array || []).map(extractPropValue).join(', ');\n      }\n      return '';\n    default:\n      return '';\n  }\n}\n\nfunction createBrewDiaryPage(brewDbId, token, body) {\n  const db = notionFetch('/databases/' + brewDbId, 'get', null, token);\n  const schema = db.properties || {};\n  const properties = {};\n\n  Object.keys(schema).forEach(function (name) {\n    const def = schema[name];\n    const lower = name.toLowerCase();\n    if (def.type === 'title') {\n      properties[name] = { title: [{ text: { content: String(body.teaName || '\u8336\u5ba4\u6c96\u6ce1') } }] };\n    } else if (def.type === 'relation' && body.teaPageId && (/\u6240\u6ce1\u8336\u54c1|\u8336\u54c1\u5eab|\u8336\u8449|tea/.test(lower) || !properties[name])) {\n      properties[name] = { relation: [{ id: body.teaPageId }] };\n    } else if (def.type === 'date' && body.date) {\n      properties[name] = { date: { start: String(body.date).slice(0, 10) } };\n    } else if (def.type === 'number' && /\u6d88\u8017\u8336\u91cf|dose|weight|amount|\u514b|\u4efd\u91cf|\u6295\u8336/.test(lower)) {\n      properties[name] = { number: Number(body.dose) || 5 };\n    } else if (/\u8336\u5177|teaware/.test(lower) && body.teaware) {\n      if (def.type === 'select') properties[name] = { select: { name: String(body.teaware) } };\n      else if (def.type === 'rich_text') properties[name] = { rich_text: [{ text: { content: String(body.teaware) } }] };\n    } else if (/\u9078\u53d6|\u5305\u88dd|selection|pack/.test(lower) && body.selection) {\n      if (def.type === 'select') properties[name] = { select: { name: String(body.selection) } };\n      else if (def.type === 'multi_select') properties[name] = { multi_select: [{ name: String(body.selection) }] };\n      else if (def.type === 'rich_text') properties[name] = { rich_text: [{ text: { content: String(body.selection) } }] };\n    } else if (def.type === 'rich_text' && /note|comment|\u7b46\u8a18|\u5fc3\u5f97|\u5099\u8a3b/.test(lower)) {\n      properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App \u5feb\u901f\u6ce1\u8336\u7d00\u9304') } }] };\n    }\n  });\n\n  return notionFetch('/pages', 'post', {\n    parent: { database_id: brewDbId },\n    properties: properties\n  }, token);\n}\n\nfunction notionFetch(path, method, payload, token) {\n  const options = {\n    method: method,\n    headers: {\n      'Authorization': 'Bearer ' + token,\n      'Notion-Version': NOTION_VERSION,\n      'Content-Type': 'application/json'\n    },\n    muteHttpExceptions: true\n  };\n  if (payload) options.payload = JSON.stringify(payload);\n\n  const response = UrlFetchApp.fetch('https://api.notion.com/v1' + path, options);\n  const code = response.getResponseCode();\n  const data = JSON.parse(response.getContentText() || '{}');\n\n  if (code === 401) throw new Error('Notion API \u9a57\u8b49\u5931\u6557 (401)\uff1a\u8acb\u6aa2\u67e5 NOTION_TOKEN \u662f\u5426\u6b63\u78ba\u3002');\n  if (code === 404) throw new Error('\u627e\u4e0d\u5230 Notion \u8cc7\u6599\u5eab (404)\uff1a\u8acb\u78ba\u8a8d Database ID \u6b63\u78ba\uff0c\u4e14\u5df2\u5728\u8a72\u8cc7\u6599\u5eab\u53f3\u4e0a\u89d2\u300cConnections\u300d\u52a0\u5165\u60a8\u7684 Integration\u3002');\n  if (code >= 400) throw new Error('Notion API \u932f\u8aa4 (' + code + ')\uff1a' + (data.message || '\u672a\u77e5\u932f\u8aa4'));\n  return data;\n}\n\nfunction jsonResponse(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
+  const CODE_GS_TEMPLATE = "/**\n * \u8336\u5ba4\u85cf\u73cd\uff5cNotion \u4e09\u8868\u96d9\u5411\u540c\u6b65\u6a4b\u6a11 (Google Apps Script)\n * \u5c0d\u61c9\u8cc7\u6599\u5eab\uff1a\u8336\u54c1\u5eab (TEA_DB_ID)\u3001\u8cfc\u8cb7\u8a18\u9304 (PURCHASE_DB_ID)\u3001\u98f2\u8336\u5831\u544a (BREW_DB_ID)\n */\nconst CONFIG = {\n  NOTION_TOKEN: 'secret_\u8acb\u66ff\u63db\u70ba\u60a8\u7684Notion_Token',\n  TEA_DB_ID: '\u8acb\u66ff\u63db\u70ba\u8336\u54c1\u5eab_32\u4f4d_Database_ID',\n  PURCHASE_DB_ID: '\u8acb\u66ff\u63db\u70ba\u8cfc\u8cb7\u8a18\u9304_32\u4f4d_Database_ID',\n  BREW_DB_ID: '\u8acb\u66ff\u63db\u70ba\u98f2\u8336\u5831\u544a_32\u4f4d_Database_ID',\n  SYNC_PIN: '1234'\n};\n\nconst NOTION_VERSION = '2022-06-28';\n\nfunction getCleanConfig() {\n  return {\n    token: String(CONFIG.NOTION_TOKEN || '').trim(),\n    teaDbId: cleanDatabaseId(CONFIG.TEA_DB_ID),\n    purchaseDbId: cleanDatabaseId(CONFIG.PURCHASE_DB_ID),\n    brewDbId: cleanDatabaseId(CONFIG.BREW_DB_ID),\n    pin: String(CONFIG.SYNC_PIN || '').trim()\n  };\n}\n\nfunction cleanDatabaseId(raw) {\n  const s = String(raw || '').trim();\n  if (!s || s.indexOf('\u8acb\u66ff\u63db') !== -1) return '';\n  const match = s.match(/([a-f0-9]{32})/i);\n  if (match) return match[1];\n  return s.replace(/-/g, '');\n}\n\nfunction doGet(e) {\n  const callback = (e && e.parameter && e.parameter.callback) ? String(e.parameter.callback).trim() : '';\n  try {\n    const cfg = getCleanConfig();\n    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';\n\n    if (!cfg.pin || pin !== cfg.pin) {\n      return respondOutput({ ok: false, error: '\u5b89\u5168\u9a57\u8b49\u78bc (PIN) \u932f\u8aa4\uff0c\u8acb\u78ba\u8a8d\u8207 Code.gs \u4e2d\u7684 SYNC_PIN \u4e00\u81f4\u3002' }, callback);\n    }\n    if (!cfg.token || cfg.token.indexOf('\u8acb\u66ff\u63db') !== -1) {\n      return respondOutput({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u586b\u5165\u6709\u6548\u7684 NOTION_TOKEN\u3002' }, callback);\n    }\n    if (!cfg.teaDbId) {\n      return respondOutput({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u586b\u5165\u8336\u54c1\u5eab\u8cc7\u6599\u5eab ID (TEA_DB_ID)\u3002' }, callback);\n    }\n\n    const masters = queryAllPages(cfg.teaDbId, cfg.token).map(formatTeaMasterPage);\n    const purchases = cfg.purchaseDbId ? queryAllPages(cfg.purchaseDbId, cfg.token).map(formatGenericPage) : [];\n    const diaries = cfg.brewDbId ? queryAllPages(cfg.brewDbId, cfg.token).map(formatGenericPage) : [];\n\n    return respondOutput({\n      ok: true,\n      syncedAt: new Date().toISOString(),\n      counts: {\n        masters: masters.length,\n        purchases: purchases.length,\n        diaries: diaries.length\n      },\n      masters: masters,\n      purchases: purchases,\n      diaries: diaries\n    }, callback);\n  } catch (err) {\n    return respondOutput({ ok: false, error: err.message || String(err) }, callback);\n  }\n}\n\nfunction respondOutput(obj, callback) {\n  const safeCb = String(callback || '').replace(/[^a-zA-Z0-9_.$]/g, '');\n  if (safeCb) {\n    return ContentService\n      .createTextOutput(safeCb + '(' + JSON.stringify(obj) + ')')\n      .setMimeType(ContentService.MimeType.JAVASCRIPT);\n  }\n  return jsonResponse(obj);\n}\n\nfunction doPost(e) {\n  try {\n    const cfg = getCleanConfig();\n    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';\n    const body = JSON.parse(rawBody);\n\n    if (!cfg.pin || String(body.pin || '').trim() !== cfg.pin) {\n      return jsonResponse({ ok: false, error: '\u5b89\u5168\u9a57\u8b49\u78bc (PIN) \u932f\u8aa4\uff0c\u7121\u6cd5\u56de\u5beb Notion\u3002' });\n    }\n    if (!cfg.token || cfg.token.indexOf('\u8acb\u66ff\u63db') !== -1) {\n      return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u8a2d\u5b9a NOTION_TOKEN\u3002' });\n    }\n\n    if (body.action === 'add_brew') {\n      if (!cfg.brewDbId) {\n        return jsonResponse({ ok: false, error: '\u5c1a\u672a\u5728 Code.gs \u8a2d\u5b9a\u98f2\u8336\u5831\u544a\u8cc7\u6599\u5eab ID (BREW_DB_ID)\u3002' });\n      }\n      const created = createBrewDiaryPage(cfg.brewDbId, cfg.token, body);\n      return jsonResponse({ ok: true, pageId: created.id });\n    }\n\n    return jsonResponse({ ok: false, error: '\u4e0d\u652f\u63f4\u7684\u64cd\u4f5c\u985e\u578b' });\n  } catch (err) {\n    return jsonResponse({ ok: false, error: err.message || String(err) });\n  }\n}\n\nfunction queryAllPages(databaseId, token) {\n  if (!databaseId) return [];\n  const results = [];\n  let hasMore = true;\n  let startCursor = null;\n\n  while (hasMore) {\n    const payload = { page_size: 100 };\n    if (startCursor) payload.start_cursor = startCursor;\n\n    const res = notionFetch('/databases/' + databaseId + '/query', 'post', payload, token);\n    if (Array.isArray(res.results)) {\n      Array.prototype.push.apply(results, res.results);\n    }\n    hasMore = Boolean(res.has_more);\n    startCursor = res.next_cursor || null;\n  }\n  return results;\n}\n\nfunction formatTeaMasterPage(page) {\n  const base = formatGenericPage(page);\n  base.coverUrl = extractCoverUrl(page);\n  return base;\n}\n\nfunction formatGenericPage(page) {\n  const props = {};\n  const relations = [];\n  const relationMap = {};\n  const rawProps = page.properties || {};\n\n  Object.keys(rawProps).forEach(function (key) {\n    const prop = rawProps[key];\n    props[key] = extractPropValue(prop);\n    if (prop && prop.type === 'relation' && Array.isArray(prop.relation)) {\n      const ids = [];\n      prop.relation.forEach(function (rel) {\n        if (rel && rel.id) {\n          ids.push(rel.id);\n          if (relations.indexOf(rel.id) === -1) relations.push(rel.id);\n        }\n      });\n      relationMap[key] = ids;\n    }\n  });\n\n  return {\n    id: page.id,\n    createdTime: page.created_time || '',\n    lastEditedTime: page.last_edited_time || '',\n    relations: relations,\n    relationMap: relationMap,\n    properties: props\n  };\n}\n\nfunction extractCoverUrl(page) {\n  if (page && page.cover) {\n    if (page.cover.type === 'external' && page.cover.external && page.cover.external.url) {\n      return page.cover.external.url;\n    }\n    if (page.cover.type === 'file' && page.cover.file && page.cover.file.url) {\n      return page.cover.file.url;\n    }\n  }\n  const rawProps = (page && page.properties) ? page.properties : {};\n  const keys = Object.keys(rawProps);\n  for (var i = 0; i < keys.length; i++) {\n    const prop = rawProps[keys[i]];\n    if (prop && prop.type === 'files' && Array.isArray(prop.files) && prop.files.length > 0) {\n      const f = prop.files[0];\n      if (f.type === 'external' && f.external && f.external.url) return f.external.url;\n      if (f.type === 'file' && f.file && f.file.url) return f.file.url;\n    }\n  }\n  return '';\n}\n\nfunction extractPropValue(prop) {\n  if (!prop || !prop.type) return '';\n  switch (prop.type) {\n    case 'title':\n      return (prop.title || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'rich_text':\n      return (prop.rich_text || []).map(function (t) { return t.plain_text; }).join('').trim();\n    case 'select':\n      return prop.select ? prop.select.name : '';\n    case 'status':\n      return prop.status ? prop.status.name : '';\n    case 'multi_select':\n      return (prop.multi_select || []).map(function (s) { return s.name; }).join(', ');\n    case 'number':\n      return prop.number !== null && prop.number !== undefined ? prop.number : '';\n    case 'date':\n      return prop.date && prop.date.start ? prop.date.start : '';\n    case 'url':\n      return prop.url || '';\n    case 'checkbox':\n      return prop.checkbox ? 'true' : 'false';\n    case 'formula':\n      if (!prop.formula) return '';\n      return prop.formula[prop.formula.type] !== undefined ? prop.formula[prop.formula.type] : '';\n    case 'rollup':\n      if (!prop.rollup) return '';\n      if (prop.rollup.type === 'number') {\n        return prop.rollup.number !== null && prop.rollup.number !== undefined ? prop.rollup.number : '';\n      }\n      if (prop.rollup.type === 'array') {\n        return (prop.rollup.array || []).map(extractPropValue).join(', ');\n      }\n      return '';\n    default:\n      return '';\n  }\n}\n\nfunction createBrewDiaryPage(brewDbId, token, body) {\n  const db = notionFetch('/databases/' + brewDbId, 'get', null, token);\n  const schema = db.properties || {};\n  const properties = {};\n\n  Object.keys(schema).forEach(function (name) {\n    const def = schema[name];\n    const lower = name.toLowerCase();\n    if (def.type === 'title') {\n      properties[name] = { title: [{ text: { content: String(body.teaName || '\u8336\u5ba4\u6c96\u6ce1') } }] };\n    } else if (def.type === 'relation' && body.teaPageId && (/\u6240\u6ce1\u8336\u54c1|\u8336\u54c1\u5eab|\u8336\u8449|tea/.test(lower) || !properties[name])) {\n      properties[name] = { relation: [{ id: body.teaPageId }] };\n    } else if (def.type === 'date' && body.date) {\n      properties[name] = { date: { start: String(body.date).slice(0, 10) } };\n    } else if (def.type === 'number' && /\u6d88\u8017\u8336\u91cf|dose|weight|amount|\u514b|\u4efd\u91cf|\u6295\u8336/.test(lower)) {\n      properties[name] = { number: Number(body.dose) || 5 };\n    } else if (/\u8336\u5177|teaware/.test(lower) && body.teaware) {\n      if (def.type === 'select') properties[name] = { select: { name: String(body.teaware) } };\n      else if (def.type === 'rich_text') properties[name] = { rich_text: [{ text: { content: String(body.teaware) } }] };\n    } else if (/\u9078\u53d6|\u5305\u88dd|selection|pack/.test(lower) && body.selection) {\n      if (def.type === 'select') properties[name] = { select: { name: String(body.selection) } };\n      else if (def.type === 'multi_select') properties[name] = { multi_select: [{ name: String(body.selection) }] };\n      else if (def.type === 'rich_text') properties[name] = { rich_text: [{ text: { content: String(body.selection) } }] };\n    } else if (def.type === 'rich_text' && /note|comment|\u7b46\u8a18|\u5fc3\u5f97|\u5099\u8a3b/.test(lower)) {\n      properties[name] = { rich_text: [{ text: { content: String(body.notes || 'App \u5feb\u901f\u6ce1\u8336\u7d00\u9304') } }] };\n    }\n  });\n\n  return notionFetch('/pages', 'post', {\n    parent: { database_id: brewDbId },\n    properties: properties\n  }, token);\n}\n\nfunction notionFetch(path, method, payload, token) {\n  const options = {\n    method: method,\n    headers: {\n      'Authorization': 'Bearer ' + token,\n      'Notion-Version': NOTION_VERSION,\n      'Content-Type': 'application/json'\n    },\n    muteHttpExceptions: true\n  };\n  if (payload) options.payload = JSON.stringify(payload);\n\n  const response = UrlFetchApp.fetch('https://api.notion.com/v1' + path, options);\n  const code = response.getResponseCode();\n  const data = JSON.parse(response.getContentText() || '{}');\n\n  if (code === 401) throw new Error('Notion API \u9a57\u8b49\u5931\u6557 (401)\uff1a\u8acb\u6aa2\u67e5 NOTION_TOKEN \u662f\u5426\u6b63\u78ba\u3002');\n  if (code === 404) throw new Error('\u627e\u4e0d\u5230 Notion \u8cc7\u6599\u5eab (404)\uff1a\u8acb\u78ba\u8a8d Database ID \u6b63\u78ba\uff0c\u4e14\u5df2\u5728\u8a72\u8cc7\u6599\u5eab\u53f3\u4e0a\u89d2\u300cConnections\u300d\u52a0\u5165\u60a8\u7684 Integration\u3002');\n  if (code >= 400) throw new Error('Notion API \u932f\u8aa4 (' + code + ')\uff1a' + (data.message || '\u672a\u77e5\u932f\u8aa4'));\n  return data;\n}\n\nfunction jsonResponse(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
 
   // 自動剝離購買批次前綴（如 "1 黃崗天成牡丹王"、"1 (1) 黃崗天成牡丹王"、"1 (2) 2022 荒野牡丹"）
   function cleanBatchPrefix(raw) {
@@ -3389,6 +3419,47 @@
     return String(rawUrl || '').trim().replace(/\/macros\/u\/\d+\//, '/macros/');
   }
 
+  function fetchNotionJsonp(gasUrl, pin, timeoutMs = 15000) {
+    return new Promise((resolve, reject) => {
+      const cbName = `cb_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+      const script = document.createElement('script');
+      let settled = false;
+
+      const cleanup = () => {
+        if (script.parentNode) script.parentNode.removeChild(script);
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      };
+
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('連線逾時（15 秒），請確認網路與 Google Apps Script 部署權限（所有人）'));
+      }, timeoutMs);
+
+      window[cbName] = (payload) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        resolve(payload);
+      };
+
+      script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        reject(new Error('JSONP 載入失敗，請檢查 Web App URL 是否正確且部署為「所有人」'));
+      };
+
+      const baseUrl = cleanGasUrl(gasUrl);
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      script.src = `${baseUrl}${sep}pin=${encodeURIComponent(pin || '')}&action=pull&callback=${encodeURIComponent(cbName)}`;
+      document.head.appendChild(script);
+    });
+  }
+
   async function syncFromNotion(silent = false) {
     if (!syncConfig.gasUrl) {
       if (!silent) {
@@ -3405,12 +3476,7 @@
     }
 
     try {
-      const gasBase = cleanGasUrl(syncConfig.gasUrl);
-      const sep = gasBase.includes('?') ? '&' : '?';
-      const url = `${gasBase}${sep}pin=${encodeURIComponent(syncConfig.pin || '')}&action=pull`;
-      const res = await fetch(url, { redirect: 'follow', credentials: 'omit' });
-      if (!res.ok) throw new Error(`連線失敗 (HTTP ${res.status})`);
-      const data = await res.json();
+      const data = await fetchNotionJsonp(syncConfig.gasUrl, syncConfig.pin || '', 15000);
       if (!data || !data.ok) throw new Error(data?.error || '同步失敗，請檢查 Code.gs 設定');
 
       const existingByNotionId = new Map(teas.filter((t) => t.notionId).map((t) => [t.notionId, t]));
