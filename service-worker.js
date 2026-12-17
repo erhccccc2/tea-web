@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tea-inventory-v49';
+const CACHE_NAME = 'tea-inventory-v51';
 const ASSETS = [
   './',
   './index.html',

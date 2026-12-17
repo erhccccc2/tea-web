@@ -2,8 +2,8 @@
   'use strict';
 
   const STORAGE_KEY = 'tea_inventory_v2';
-  const ASSET_VER = '49';
-  let activeSofaLieSrc = 'assets/cat_sofa.png?v=49';
+  const ASSET_VER = '51';
+  let activeSofaLieSrc = 'assets/cat_sofa.png?v=51';
   const BREW_LOGS_KEY = 'tea_brew_logs_v2';
   const ASSETS_KEY = 'tea_custom_assets_v2';
   const DEFAULT_COORDS = { lat: 22.3193, lon: 114.1694, label: '香港（預設）' };
@@ -317,6 +317,7 @@
     navAvatarImg: document.getElementById('nav-avatar-img'),
     navAvatarFallback: document.getElementById('nav-avatar-fallback'),
     sceneStage: document.getElementById('scene-stage'),
+    bgImg: document.getElementById('tearoom-bg-img'),
     canvas: document.getElementById('tearoom-canvas'),
     nightWarmOverlay: document.getElementById('night-warm-overlay'),
     hotspotCabinet: document.getElementById('hotspot-cabinet'),
@@ -673,6 +674,30 @@
     el.catImg.hidden = false;
   }
 
+  function syncBackgroundImg() {
+    if (!el.bgImg) return;
+    const tod = getEffectiveTimeOfDay();
+    const isNight = tod === 'night';
+    const isDusk = tod === 'dusk';
+    const isNightView = isNight || isDusk;
+
+    let targetSrc = withAssetVer('assets/tearoom-bg.png');
+    let usingNightFile = false;
+
+    if (customAssets && customAssets.bgDataUrl) {
+      targetSrc = customAssets.bgDataUrl;
+    } else if (isNightView && probedAssets.nightBgImg) {
+      targetSrc = withAssetVer('assets/tearoom-night.png');
+      usingNightFile = true;
+    }
+
+    if (el.bgImg.getAttribute('src') !== targetSrc) {
+      el.bgImg.src = targetSrc;
+    }
+    el.bgImg.classList.toggle('is-night-fallback', isNight && !usingNightFile);
+    el.bgImg.classList.toggle('is-dusk-fallback', isDusk && !usingNightFile);
+  }
+
   function updateEnvStatusBadge() {
     const tod = getEffectiveTimeOfDay();
     const wType = getEffectiveWeather();
@@ -692,6 +717,7 @@
       el.btnDayNight.textContent = isNightView ? '🌙 夜間' : '☀️ 日間';
     }
     if (el.catActor) el.catActor.setAttribute('data-tod', tod);
+    syncBackgroundImg();
     syncCatVisuals();
     refreshCatPoseBubble();
   }
@@ -819,321 +845,30 @@
   }
 
   function animateScene() {
-    drawTearoom();
+    drawTearoomFx();
     requestAnimationFrame(animateScene);
   }
 
-  function drawTearoom() {
+  function drawTearoomFx() {
     const ctx = scene.ctx;
+    if (!ctx) return;
     const W = scene.width;
     const H = scene.height;
     const tod = getEffectiveTimeOfDay();
-    const weather = getEffectiveWeather();
-    const isNight = tod === 'night';
-    const isDusk = tod === 'dusk';
+    const isNightScene = tod === 'night' || tod === 'dusk';
 
+    // 純透明畫布：徹底清除上一幀，不繪製任何幾何線條、家具或色塊
     ctx.clearRect(0, 0, W, H);
-    ctx.save();
 
-    const winX = W * 0.31;
-    const winY = H * 0.09;
-    const winW = W * 0.35;
-    const winH = H * 0.44;
-
-    // 1. 動態窗外天空與天氣
-    drawWindowSkyAndWeather(ctx, winX, winY, winW, winH, tod, weather);
-
-    // 2. 背景圖層：夜間優先 tearoom-night.png（無則套用深藍夜色濾鏡）；日間 tearoom-bg.png
-    const isNightScene = isNight || isDusk;
-    const nightSource = !customBgImg && isNightScene && probedAssets.nightBgImg ? probedAssets.nightBgImg : null;
-    const bgSource = nightSource || customBgImg || probedAssets.bgImg;
-
-    if (bgSource) {
-      ctx.save();
-      if (isNightScene && !nightSource) {
-        ctx.filter = isNight
-          ? 'brightness(0.62) contrast(1.06) saturate(0.85) hue-rotate(8deg)'
-          : 'brightness(0.84) sepia(0.14) saturate(1.08)';
-      }
-      drawCoverImage(ctx, bgSource, 0, 0, W, H);
-      ctx.restore();
-    } else {
-      drawHighDetailWatercolorRoom(ctx, W, H, winX, winY, winW, winH, tod, isNight, isDusk);
-    }
-
-    // 2b. 夜間窗外星空閃爍微光動畫
+    // 1. 夜間窗外閃爍星光粒子
     if (isNightScene) {
       drawWindowTwinklingStars(ctx, W * 0.34, H * 0.14, W * 0.31, H * 0.36);
     }
 
-    // 3. 功夫茶具水蒸氣（當貓咪在茶桌前沖泡時）
+    // 2. 功夫茶壺水蒸氣粒子（僅當貓咪在中央茶桌泡茶時）
     if (scene.cat.state === 'brewing') {
       drawTeaSteam(ctx, W * 0.49, H * 0.69);
     }
-
-    // 4. 晴天室內陽光光束
-    if (weather === 'clear' && !isNight) {
-      drawSunbeams(ctx, W, H, winX, winY, winW, winH, tod);
-    }
-
-    // 5. 夜晚環境深藍暮色微暗層（搭配 DOM 的暖黃光暈）
-    if (isNight && !nightSource) {
-      ctx.fillStyle = 'rgba(14, 22, 44, 0.28)';
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // 6. 宣紙纖維噪點質感圖層
-    if (scene.paperPattern) {
-      ctx.fillStyle = scene.paperPattern;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    ctx.restore();
-  }
-
-  function drawCoverImage(ctx, img, x, y, w, h) {
-    const scale = Math.max(w / img.width, h / img.height);
-    const dw = img.width * scale;
-    const dh = img.height * scale;
-    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-  }
-
-  function drawHighDetailWatercolorRoom(ctx, W, H, wx, wy, ww, wh, tod, isNight, isDusk) {
-    const wallGrad = ctx.createLinearGradient(0, 0, 0, H * 0.68);
-    wallGrad.addColorStop(0, isNight ? '#CFD7DF' : '#E7EEF4');
-    wallGrad.addColorStop(1, isNight ? '#DCE1E6' : '#F4F7FA');
-    ctx.fillStyle = wallGrad;
-    ctx.fillRect(0, 0, W, wy);
-    ctx.fillRect(0, wy, wx, H * 0.68 - wy);
-    ctx.fillRect(wx + ww, wy, W - (wx + ww), H * 0.68 - wy);
-    ctx.fillRect(wx, wy + wh, ww, H * 0.68 - (wy + wh));
-
-    ctx.fillStyle = isNight ? '#CFC5B4' : '#E8DFD1';
-    ctx.fillRect(0, 0, W, H * 0.045);
-
-    const floorGrad = ctx.createLinearGradient(0, H * 0.68, 0, H);
-    floorGrad.addColorStop(0, isNight ? '#C2B097' : '#DFCDB4');
-    floorGrad.addColorStop(1, isNight ? '#B29E82' : '#D0BA9B');
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, H * 0.68, W, H * 0.32);
-
-    ctx.strokeStyle = 'rgba(130, 108, 82, 0.16)';
-    ctx.lineWidth = 1;
-    for (let i = 1; i <= 6; i++) {
-      const fy = H * (0.68 + i * 0.052);
-      ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(W, fy); ctx.stroke();
-    }
-
-    drawFrenchWindowAndWindowSeat(ctx, wx, wy, ww, wh, isNight);
-
-    const inStockCount = teas.filter((t) => (Number(t.weight) || 0) > 0).length;
-    drawDetailedTeaCabinet(ctx, W * 0.04, H * 0.14, W * 0.21, H * 0.62, Math.max(4, Math.min(18, inStockCount + 3)), isNight);
-
-    drawSofaAndLamp(ctx, W * 0.77, H * 0.50, W * 0.21, H * 0.24, isNight || isDusk);
-    drawHangingRattanChair(ctx, W * 0.70, H * 0.045, H * 0.54, isNight);
-
-    ctx.save();
-    const rugGrad = ctx.createRadialGradient(W * 0.50, H * 0.78, 10, W * 0.50, H * 0.78, W * 0.22);
-    rugGrad.addColorStop(0, '#EFECE4');
-    rugGrad.addColorStop(1, '#DDD7C8');
-    ctx.fillStyle = rugGrad;
-    ctx.strokeStyle = '#C4BCAB';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(W * 0.50, H * 0.78, W * 0.22, H * 0.095, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    drawPottedPlant(ctx, W * 0.275, H * 0.66, H * 0.13);
-    drawGongfuTeaTable(ctx, W * 0.50, H * 0.74, W * 0.19, H * 0.10);
-  }
-
-  function drawFrenchWindowAndWindowSeat(ctx, x, y, w, h, isNight) {
-    ctx.save();
-    ctx.strokeStyle = '#877058';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(x, y, w, h);
-
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.28, y); ctx.lineTo(x + w * 0.28, y + h);
-    ctx.moveTo(x + w * 0.72, y); ctx.lineTo(x + w * 0.72, y + h);
-    ctx.moveTo(x, y + h * 0.45); ctx.lineTo(x + w, y + h * 0.45);
-    ctx.stroke();
-
-    ctx.fillStyle = isNight ? '#D1C8B4' : '#F4EBD7';
-    ctx.strokeStyle = '#BBAE97';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(x - 6, y - 3);
-    ctx.lineTo(x + w * 0.15, y - 3);
-    ctx.quadraticCurveTo(x + w * 0.09, y + h * 0.55, x + w * 0.14, y + h + 14);
-    ctx.lineTo(x - 6, y + h + 14);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(x + w + 6, y - 3);
-    ctx.lineTo(x + w * 0.85, y - 3);
-    ctx.quadraticCurveTo(x + w * 0.91, y + h * 0.55, x + w * 0.86, y + h + 14);
-    ctx.lineTo(x + w + 6, y + h + 14);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    const seatY = y + h;
-    ctx.fillStyle = '#D8CCB8';
-    ctx.strokeStyle = '#877058';
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(x - 6, seatY, w + 12, 22);
-    ctx.strokeRect(x - 6, seatY, w + 12, 22);
-
-    ctx.fillStyle = '#EBF0F5';
-    ctx.beginPath(); ctx.roundRect(x - 2, seatY - 7, w + 4, 10, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#B8C9BA';
-    ctx.beginPath(); ctx.roundRect(x + 10, seatY - 17, 22, 13, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#E6D6B8';
-    ctx.beginPath(); ctx.roundRect(x + w - 34, seatY - 16, 20, 12, 4); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawDetailedTeaCabinet(ctx, x, y, w, h, jarCount, isNight) {
-    ctx.save();
-    ctx.fillStyle = isNight ? '#B89B78' : '#D4B692';
-    ctx.strokeStyle = '#7A6044';
-    ctx.lineWidth = 1.8;
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeRect(x, y, w, h);
-
-    ctx.fillStyle = isNight ? '#9C8162' : '#BE9E79';
-    ctx.fillRect(x + 5, y + 5, w - 10, h - 10);
-
-    const rows = 4;
-    const rowH = (h - 10) / rows;
-    const jarColors = ['#7C9070', '#8E704D', '#CBD5E0', '#ED8936', '#805AD5', '#4FD1C5'];
-    let drawn = 0;
-
-    for (let r = 0; r < rows; r++) {
-      const shelfY = y + 5 + (r + 1) * rowH;
-      ctx.fillStyle = '#D4B692';
-      ctx.fillRect(x + 3, shelfY - 4, w - 6, 4);
-
-      if (r === rows - 1) {
-        for (let c = 0; c < 3; c++) {
-          const cx = x + 16 + c * ((w - 28) / 3);
-          const cy = shelfY - 15;
-          ctx.fillStyle = c % 2 === 0 ? '#E8DEC8' : '#D5C7AC';
-          ctx.strokeStyle = '#5E4D3B';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#805AD5';
-          ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
-        }
-        continue;
-      }
-
-      const cols = 3;
-      const cellW = (w - 18) / cols;
-      for (let c = 0; c < cols; c++) {
-        if (drawn >= jarCount) break;
-        const jx = x + 9 + c * cellW;
-        const jw = Math.max(10, cellW - 5);
-        const jh = rowH * 0.58;
-        const jy = shelfY - 4 - jh;
-
-        ctx.fillStyle = jarColors[(r + c) % jarColors.length];
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.roundRect(jx, jy, jw, jh, 3); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#F8FAFC';
-        ctx.fillRect(jx + 1, jy - 2, jw - 2, 3);
-        drawn++;
-      }
-    }
-    ctx.restore();
-  }
-
-  function drawHangingRattanChair(ctx, cx, topY, bottomY, isNight) {
-    ctx.save();
-    ctx.strokeStyle = '#8B7355';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(cx, topY); ctx.lineTo(cx, bottomY - 46); ctx.stroke();
-
-    ctx.fillStyle = isNight ? 'rgba(195, 165, 125, 0.4)' : 'rgba(218, 190, 148, 0.45)';
-    ctx.strokeStyle = '#8B6F4E';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.ellipse(cx, bottomY - 18, 22, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = 'rgba(139, 111, 78, 0.45)';
-    ctx.beginPath();
-    ctx.moveTo(cx - 14, bottomY - 34); ctx.lineTo(cx + 14, bottomY - 4);
-    ctx.moveTo(cx + 14, bottomY - 34); ctx.lineTo(cx - 14, bottomY - 4);
-    ctx.stroke();
-
-    ctx.fillStyle = '#DCE6EE';
-    ctx.beginPath(); ctx.ellipse(cx, bottomY - 8, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-
-  function drawSofaAndLamp(ctx, x, y, w, h, lit) {
-    ctx.save();
-    const lx = x + w * 0.25;
-    const ly = y - 22;
-    ctx.strokeStyle = '#735B43';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(lx, y + 10); ctx.lineTo(lx, ly); ctx.stroke();
-
-    ctx.fillStyle = lit ? '#FFF3C4' : '#F4EFE4';
-    ctx.strokeStyle = '#8C7B65';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(lx - 11, ly); ctx.lineTo(lx + 11, ly);
-    ctx.lineTo(lx + 7, ly - 16); ctx.lineTo(lx - 7, ly - 16);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#ECEFF2';
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.roundRect(x, y, w, h * 0.72, 8); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#F8FAFC';
-    ctx.beginPath(); ctx.roundRect(x + 6, y + h * 0.34, w - 12, h * 0.36, 5); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#C9D8C5';
-    ctx.beginPath(); ctx.roundRect(x + 10, y + 6, 18, 16, 4); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawGongfuTeaTable(ctx, cx, cy, w, h) {
-    ctx.save();
-    ctx.fillStyle = '#8E6D4B';
-    ctx.fillRect(cx - w * 0.36, cy + h * 0.2, 6, h * 0.75);
-    ctx.fillRect(cx + w * 0.36 - 6, cy + h * 0.2, 6, h * 0.75);
-
-    ctx.fillStyle = '#C9A479';
-    ctx.strokeStyle = '#73573B';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.5, h * 0.36, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    const potX = cx - 14;
-    const potY = cy - 6;
-    ctx.fillStyle = '#7C5D4B';
-    ctx.strokeStyle = '#2C302E';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.ellipse(potX, potY, 9.5, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(potX + 8, potY - 1); ctx.lineTo(potX + 14, potY - 6); ctx.stroke();
-
-    ctx.fillStyle = 'rgba(226, 240, 248, 0.85)';
-    ctx.beginPath(); ctx.roundRect(cx + 2, cy - 8, 9, 8, 2); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.roundRect(cx + 15, cy - 6, 6, 5, 2);
-    ctx.roundRect(cx + 23, cy - 4, 6, 5, 2);
-    ctx.fill(); ctx.stroke();
-    ctx.restore();
   }
 
   const WINDOW_STARS = Array.from({ length: 18 }, (_, i) => ({
@@ -1167,128 +902,9 @@
       const sy = potY - 14 - p * 34;
       ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - p) * 0.82})`;
       ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(sx, sy, 2.5 + p * 3, 0, Math.PI * 2); ctx.stroke();
-    });
-    ctx.restore();
-  }
-
-  function drawWindowSkyAndWeather(ctx, x, y, w, h, tod, weather) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-
-    const grad = ctx.createLinearGradient(0, y, 0, y + h);
-    if (tod === 'dawn') {
-      grad.addColorStop(0, '#9BB7CC'); grad.addColorStop(0.55, '#EBD2BC'); grad.addColorStop(1, '#F8E7C8');
-    } else if (tod === 'noon') {
-      grad.addColorStop(0, weather === 'rain' ? '#9CB0BC' : '#95C3DF');
-      grad.addColorStop(0.6, weather === 'cloudy' ? '#CFDADF' : '#D5E9F5');
-      grad.addColorStop(1, '#EEF5F0');
-    } else if (tod === 'dusk') {
-      grad.addColorStop(0, '#5F6D94'); grad.addColorStop(0.5, '#D48C72'); grad.addColorStop(1, '#F5C98B');
-    } else {
-      grad.addColorStop(0, '#1B273B'); grad.addColorStop(0.6, '#2D3F5A'); grad.addColorStop(1, '#435872');
-    }
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, y, w, h);
-
-    if (tod === 'night') {
-      ctx.fillStyle = '#F7E9B8';
-      ctx.beginPath(); ctx.arc(x + w * 0.74, y + h * 0.25, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#243247';
-      ctx.beginPath(); ctx.arc(x + w * 0.77, y + h * 0.23, 10, 0, Math.PI * 2); ctx.fill();
-    } else if (weather === 'clear') {
-      ctx.fillStyle = tod === 'dusk' ? 'rgba(255, 214, 135, 0.75)' : 'rgba(255, 248, 214, 0.8)';
-      ctx.beginPath(); ctx.arc(x + w * 0.28, y + h * 0.25, 15, 0, Math.PI * 2); ctx.fill();
-    }
-
-    if (weather === 'cloudy' || weather === 'clear') {
-      const cloudAlpha = weather === 'cloudy' ? 0.82 : 0.45;
-      ctx.fillStyle = tod === 'night' ? 'rgba(180, 195, 215, 0.25)' : `rgba(255, 253, 248, ${cloudAlpha})`;
-      scene.particles.clouds.forEach((c) => {
-        c.x += c.speed;
-        if (c.x > 0.78) c.x = 0.24;
-        const cx = x + (c.x - 0.3) * w * 1.4;
-        const cy = y + c.y * h * 1.1;
-        const r = 13 * c.s;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.arc(cx + r * 0.9, cy - 3, r * 0.8, 0, Math.PI * 2);
-        ctx.arc(cx - r * 0.8, cy + 2, r * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
-
-    ctx.fillStyle = tod === 'night' ? '#2A3B36' : (tod === 'dusk' ? '#798572' : '#9EB59B');
-    ctx.beginPath();
-    ctx.moveTo(x, y + h);
-    ctx.quadraticCurveTo(x + w * 0.25, y + h * 0.62, x + w * 0.55, y + h * 0.76);
-    ctx.quadraticCurveTo(x + w * 0.80, y + h * 0.64, x + w, y + h * 0.80);
-    ctx.lineTo(x + w, y + h);
-    ctx.closePath();
-    ctx.fill();
-
-    if (weather === 'rain') {
-      ctx.strokeStyle = 'rgba(230, 240, 248, 0.68)';
-      ctx.lineWidth = 1.2;
-      scene.particles.rain.forEach((drop) => {
-        drop.y += drop.speed;
-        drop.x -= drop.speed * 0.18;
-        if (drop.y > 1) { drop.y = 0; drop.x = Math.random(); }
-        const rx = x + drop.x * w;
-        const ry = y + drop.y * h;
-        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 2.5, ry + drop.len); ctx.stroke();
-      });
-    }
-    ctx.restore();
-  }
-
-  function drawPottedPlant(ctx, x, y, h) {
-    ctx.save();
-    ctx.fillStyle = '#B87A5C';
-    ctx.strokeStyle = '#5E4335';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y); ctx.lineTo(x + 9, y + h * 0.4); ctx.lineTo(x - 9, y + h * 0.4);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    ctx.strokeStyle = '#7C9070';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 6, y - h * 0.4, x - 12, y - h * 0.65);
-    ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 4, y - h * 0.45, x + 10, y - h * 0.72);
-    ctx.moveTo(x, y); ctx.lineTo(x, y - h * 0.78);
-    ctx.stroke();
-
-    ctx.fillStyle = '#7C9070';
-    [[-12, -0.65, -0.4], [10, -0.72, 0.4], [0, -0.78, 0.1]].forEach(([lx, ly, rot]) => {
-      ctx.save(); ctx.translate(x + lx, y + h * ly); ctx.rotate(rot);
-      ctx.beginPath(); ctx.ellipse(0, 0, 6.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    });
-    ctx.restore();
-  }
-
-  function drawSunbeams(ctx, W, H, wx, wy, ww, wh, tod) {
-    ctx.save();
-    const alpha = tod === 'dusk' ? 0.14 : 0.11;
-    ctx.fillStyle = tod === 'dusk' ? `rgba(255, 200, 120, ${alpha})` : `rgba(255, 250, 224, ${alpha})`;
-    ctx.beginPath();
-    ctx.moveTo(wx, wy + wh * 0.3);
-    ctx.lineTo(wx + ww, wy + wh * 0.2);
-    ctx.lineTo(wx + ww + W * 0.14, H * 0.92);
-    ctx.lineTo(wx - W * 0.04, H * 0.92);
-    ctx.closePath();
-    ctx.fill();
-
-    const t = Date.now() * 0.001;
-    scene.particles.sunMotes.forEach((m) => {
-      const mx = m.x * W + Math.sin(t + m.phase) * 6;
-      const my = m.y * H + Math.cos(t * 0.8 + m.phase) * 4;
-      ctx.fillStyle = 'rgba(255, 252, 232, 0.45)';
-      ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.5 + p * 3, 0, Math.PI * 2);
+      ctx.stroke();
     });
     ctx.restore();
   }
@@ -1583,7 +1199,7 @@
     bgProbe.src = withAssetVer('assets/tearoom-bg.png');
 
     const nightBgProbe = new Image();
-    nightBgProbe.onload = () => { probedAssets.nightBgImg = nightBgProbe; };
+    nightBgProbe.onload = () => { probedAssets.nightBgImg = nightBgProbe; syncBackgroundImg(); };
     nightBgProbe.src = withAssetVer('assets/tearoom-night.png');
 
     const extraPoses = ['window_gaze', 'window_read', 'pajama_read', 'sofa', 'sofa_2'];

@@ -2325,3 +2325,47 @@ body.is-night .dual-toggle-btn.is-active {
   color: var(--text-ink);
   font-weight: 500;
 }
+
+/* v51：根除舊版幾何茶室背景，改為單一 <img> 背景 + 純透明微光粒子層 */
+.scene-canvas-wrap,
+.scene-stage,
+.tearoom-scene {
+  background-image: none !important;
+  background-color: #EEF3F8;
+}
+.tearoom-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+  transition: filter 0.5s ease;
+}
+.tearoom-bg-img.is-night-fallback {
+  filter: brightness(0.62) contrast(1.06) saturate(0.85) hue-rotate(8deg);
+}
+.tearoom-bg-img.is-dusk-fallback {
+  filter: brightness(0.84) sepia(0.14) saturate(1.08);
+}
+#tearoom-canvas,
+.tearoom-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  background: transparent;
+  z-index: 1;
+}
+.scene-hotspot {
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+}
+.scene-hotspot:hover {
+  background-color: transparent !important;
+}
