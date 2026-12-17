@@ -2,7 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'tea_inventory_v2';
-  const ASSET_VER = '54';
+  const ASSET_VER = '56';
   let activePoseSrc = '';
   let lastPoseNightMode = null;
   const BREW_LOGS_KEY = 'tea_brew_logs_v2';
@@ -808,15 +808,15 @@
 
   const SPOT_CONFIG = {
     brewing:        { left: 47, top: 75, scale: 0.88, flipX: false, pose: 'brewing',            bubble: '🍵 專心泡茶' },
-    swinging:       { left: 74, top: 69, scale: 0.80, flipX: true,  pose: 'sitting_pool',       bubble: '💤 吊椅晃呀晃' },
+    swinging:       { left: 74, top: 69, scale: 0.80, flipX: true,  pose: 'sitting_pool',       bubble: '💤 吊椅小憩' },
     sofa_lie:       { left: 84, top: 77, scale: 0.86, flipX: false, pose: 'sofa_lie',           bubble: '🛋️ 梳化懶洋洋' },
-    sofa_sit:       { left: 86, top: 84, scale: 0.85, flipX: false, pose: 'sitting_pool',       bubble: '🐾 梳化小憩' },
-    sofa_read:      { left: 85, top: 82, scale: 0.84, flipX: false, pose: 'read',               bubble: '📚 梳化看書' },
-    win_left_read:  { left: 41, top: 67, scale: 0.75, flipX: false, pose: 'read',               bubble: '📖 窗邊閱讀中' },
-    win_right_read: { left: 57, top: 67, scale: 0.75, flipX: true,  pose: 'read',               bubble: '📖 窗邊閱讀中' },
-    win_left_sit:   { left: 39, top: 68, scale: 0.74, flipX: false, pose: 'window_cushion_sit', bubble: '🌤️ 窗台賞景' },
-    win_right_sit:  { left: 59, top: 68, scale: 0.74, flipX: true,  pose: 'window_cushion_sit', bubble: '🌤️ 窗台賞景' },
-    win_floor_gaze: { left: 44, top: 76, scale: 0.82, flipX: false, pose: 'window_stand_gaze',  bubble: '🌿 窗前靜思' },
+    sofa_sit:       { left: 83, top: 82, scale: 0.82, flipX: false, pose: 'sitting_pool',       bubble: '🐾 梳化小憩' },
+    sofa_read:      { left: 85, top: 82, scale: 0.84, flipX: false, pose: 'read',               bubble: '📚 梳化閱讀中' },
+    win_left_read:  { left: 42, top: 70, scale: 0.73, flipX: false, pose: 'read',               bubble: '📖 窗邊閱讀中' },
+    win_right_read: { left: 55, top: 70, scale: 0.73, flipX: true,  pose: 'read',               bubble: '📖 窗邊閱讀中' },
+    win_left_sit:   { left: 41, top: 71, scale: 0.72, flipX: false, pose: 'window_cushion_sit', bubble: '🌤️ 窗台賞景' },
+    win_right_sit:  { left: 56, top: 71, scale: 0.72, flipX: true,  pose: 'window_cushion_sit', bubble: '🌤️ 窗台賞景' },
+    win_floor_gaze: { left: 39, top: 78, scale: 0.80, flipX: false, pose: 'window_stand_gaze',  bubble: '🌿 窗前靜思' },
     rug_sofa_read:  { left: 72, top: 90, scale: 0.96, flipX: false, pose: 'read',               bubble: '📖 地毯悠閒看書' },
     rug_sit:        { left: 34, top: 88, scale: 0.95, flipX: false, pose: 'sitting_pool',       bubble: '🐾 悠閒發呆' },
     cabinet_stand:  { left: 26, top: 82, scale: 0.95, flipX: true,  pose: 'standing',           bubble: '🔍 挑一款好茶' }
@@ -3140,7 +3140,15 @@
     }
 
     try {
-      const data = await fetchNotionJsonp(syncConfig.gasUrl, syncConfig.pin || '', 15000);
+      const cleanUrl = cleanGasUrl(syncConfig.gasUrl);
+      const sep = cleanUrl.includes('?') ? '&' : '?';
+      const res = await fetch(`${cleanUrl}${sep}pin=${encodeURIComponent(syncConfig.pin || '')}`, {
+        method: 'GET',
+        redirect: 'follow',
+        credentials: 'omit'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
       if (!data || !data.ok) throw new Error(data?.error || '同步失敗，請檢查 Code.gs 設定');
 
       const existingByNotionId = new Map(teas.filter((t) => t.notionId).map((t) => [t.notionId, t]));
