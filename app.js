@@ -2,8 +2,9 @@
   'use strict';
 
   const STORAGE_KEY = 'tea_inventory_v2';
-  const ASSET_VER = '51';
-  let activeSofaLieSrc = 'assets/cat_sofa.png?v=51';
+  const ASSET_VER = '54';
+  let activePoseSrc = '';
+  let lastPoseNightMode = null;
   const BREW_LOGS_KEY = 'tea_brew_logs_v2';
   const ASSETS_KEY = 'tea_custom_assets_v2';
   const DEFAULT_COORDS = { lat: 22.3193, lon: 114.1694, label: '香港（預設）' };
@@ -584,7 +585,7 @@
     const isNightPajama = hour >= 22 || hour < 10;
 
     if (isNightPajama) {
-      return temp >= 26 ? 'pajama_summer' : 'pajama';
+      return temp >= 25 ? 'pajama_summer' : 'pajama';
     }
     if (temp <= 10) return 'winter';
     if (temp <= 20) {
@@ -606,38 +607,78 @@
     return url.includes('?') ? url : `${url}?v=${ASSET_VER}`;
   }
 
-  function pickSofaLieImage() {
-    if (customAssets.catSlots && customAssets.catSlots.sofa) {
-      activeSofaLieSrc = customAssets.catSlots.sofa;
-      return activeSofaLieSrc;
+  const POSE_POOLS = {
+    window_stand_gaze:  ['assets/cat_window_gaze_1.png'],
+    window_cushion_sit: ['assets/cat_window_gaze.png', 'assets/cat_sitting.png', 'assets/cat_sitting_2.png'],
+    read_day:           ['assets/cat_window_read.png'],
+    read_night:         ['assets/cat_pajama_read_1.png', 'assets/cat_pajama_read_2.png'],
+    sofa_lie:           ['assets/cat_sofa.png', 'assets/cat_sofa_2.png', 'assets/cat_sitting_1.png'],
+    sitting_pool:       ['assets/cat_sitting.png', 'assets/cat_sitting_2.png'],
+    brewing:            ['assets/cat_brewing.png']
+  };
+
+  function isNightPajamaHour() {
+    const hour = getEffectiveHour();
+    return hour >= 22 || hour < 10;
+  }
+
+  function getPosePool(pose) {
+    if (pose === 'read' || pose === 'window_read') {
+      return isNightPajamaHour() ? POSE_POOLS.read_night : POSE_POOLS.read_day;
     }
-    const pool = ['assets/cat_sofa.png'];
-    if (probedAssets.catUrls.sofa_2) pool.push('assets/cat_sofa_2.png');
-    activeSofaLieSrc = withAssetVer(pool[Math.floor(Math.random() * pool.length)]);
-    return activeSofaLieSrc;
+    return POSE_POOLS[pose] || null;
+  }
+
+  function pickRandomFromPool(pool) {
+    if (!Array.isArray(pool) || pool.length === 0) return '';
+    return withAssetVer(pool[Math.floor(Math.random() * pool.length)]);
+  }
+
+  function pickPoseImageForSpot(spotName) {
+    const spotCfg = SPOT_CONFIG[spotName] || SPOT_CONFIG.rug_sit;
+    const pose = spotCfg.pose || 'standing';
+    if (pose === 'standing') {
+      activePoseSrc = '';
+      lastPoseNightMode = isNightPajamaHour();
+      return '';
+    }
+    const pool = getPosePool(pose);
+    lastPoseNightMode = isNightPajamaHour();
+    if (pool && pool.length > 0) {
+      activePoseSrc = pickRandomFromPool(pool);
+      return activePoseSrc;
+    }
+    activePoseSrc = '';
+    return '';
   }
 
   function resolveCatImageUrl(slot, pose = 'standing') {
-    // 非站立挑茶動作一律鎖定專屬動作圖，絕不被天氣換裝覆蓋
+    // 非站立挑茶動作一律鎖定專屬動作圖／隨機池，絕不被天氣換裝覆蓋
     if (pose === 'brewing') {
-      return (customAssets.catSlots && customAssets.catSlots.brewing) || withAssetVer('assets/cat_brewing.png');
+      return (customAssets.catSlots && customAssets.catSlots.brewing) || activePoseSrc || withAssetVer('assets/cat_brewing.png');
     }
-    if (pose === 'sitting') {
-      return (customAssets.catSlots && customAssets.catSlots.sitting) || withAssetVer('assets/cat_sitting.png');
+    if (pose === 'window_stand_gaze') {
+      return (customAssets.catSlots && customAssets.catSlots.window_gaze_1) || withAssetVer('assets/cat_window_gaze_1.png');
     }
-    if (pose === 'window_gaze') {
-      return (customAssets.catSlots && customAssets.catSlots.window_gaze) || withAssetVer('assets/cat_window_gaze.png');
-    }
-    if (pose === 'sofa') {
-      return activeSofaLieSrc || withAssetVer('assets/cat_sofa.png');
+    if (pose === 'window_cushion_sit' || pose === 'sitting_pool' || pose === 'sofa_lie') {
+      if (pose === 'sofa_lie' && customAssets.catSlots && customAssets.catSlots.sofa) {
+        return customAssets.catSlots.sofa;
+      }
+      return activePoseSrc || pickRandomFromPool(POSE_POOLS[pose]);
     }
     if (pose === 'read' || pose === 'window_read') {
-      const hour = getEffectiveHour();
-      const isNightPajama = hour >= 22 || hour < 10;
-      if (isNightPajama) {
-        return (customAssets.catSlots && customAssets.catSlots.pajama_read) || withAssetVer('assets/cat_pajama_read.png');
+      const nightNow = isNightPajamaHour();
+      if (nightNow && customAssets.catSlots && customAssets.catSlots.pajama_read) {
+        return customAssets.catSlots.pajama_read;
       }
-      return (customAssets.catSlots && customAssets.catSlots.window_read) || withAssetVer('assets/cat_window_read.png');
+      if (!nightNow && customAssets.catSlots && customAssets.catSlots.window_read) {
+        return customAssets.catSlots.window_read;
+      }
+      if (!activePoseSrc || lastPoseNightMode !== nightNow) {
+        lastPoseNightMode = nightNow;
+        activePoseSrc = pickRandomFromPool(nightNow ? POSE_POOLS.read_night : POSE_POOLS.read_day);
+      }
+      return activePoseSrc;
     }
     // 只有左側茶櫃前站立挑茶 (standing) 才依天氣/時段換裝
     if (customAssets.catSlots && customAssets.catSlots[slot]) {
@@ -766,18 +807,19 @@
   }
 
   const SPOT_CONFIG = {
-    brewing:        { left: 47, top: 75, scale: 0.88, flipX: false, pose: 'brewing',     bubble: '🍵 專心泡茶' },
-    swinging:       { left: 74, top: 69, scale: 0.80, flipX: true,  pose: 'sitting',     bubble: '💤 吊椅小憩' },
-    sofa_lie:       { left: 84, top: 77, scale: 0.86, flipX: false, pose: 'sofa',        bubble: '🛋️ 梳化懶洋洋' },
-    sofa_sit:       { left: 86, top: 84, scale: 0.85, flipX: false, pose: 'sitting',     bubble: '🐾 梳化小憩' },
-    sofa_read:      { left: 85, top: 82, scale: 0.84, flipX: false, pose: 'read',        bubble: '📖 梳化閱讀中' },
-    win_left_read:  { left: 41, top: 67, scale: 0.75, flipX: false, pose: 'read',        bubble: '📖 左窗枕閱讀' },
-    win_right_read: { left: 57, top: 67, scale: 0.75, flipX: true,  pose: 'read',        bubble: '📚 右窗枕看書' },
-    win_pillow_sit: { left: 39, top: 68, scale: 0.74, flipX: false, pose: 'sitting',     bubble: '🌿 靠枕小憩' },
-    win_floor_gaze: { left: 44, top: 76, scale: 0.82, flipX: false, pose: 'window_gaze', bubble: '🌿 望窗沈思' },
-    rug_sofa_read:  { left: 72, top: 90, scale: 0.96, flipX: false, pose: 'read',        bubble: '📖 地毯悠閒看書' },
-    rug_sit:        { left: 34, top: 88, scale: 0.95, flipX: false, pose: 'sitting',     bubble: '🐾 悠閒發呆' },
-    cabinet_stand:  { left: 26, top: 82, scale: 0.95, flipX: true,  pose: 'standing',    bubble: '🔍 挑一款好茶' }
+    brewing:        { left: 47, top: 75, scale: 0.88, flipX: false, pose: 'brewing',            bubble: '🍵 專心泡茶' },
+    swinging:       { left: 74, top: 69, scale: 0.80, flipX: true,  pose: 'sitting_pool',       bubble: '💤 吊椅晃呀晃' },
+    sofa_lie:       { left: 84, top: 77, scale: 0.86, flipX: false, pose: 'sofa_lie',           bubble: '🛋️ 梳化懶洋洋' },
+    sofa_sit:       { left: 86, top: 84, scale: 0.85, flipX: false, pose: 'sitting_pool',       bubble: '🐾 梳化小憩' },
+    sofa_read:      { left: 85, top: 82, scale: 0.84, flipX: false, pose: 'read',               bubble: '📚 梳化看書' },
+    win_left_read:  { left: 41, top: 67, scale: 0.75, flipX: false, pose: 'read',               bubble: '📖 窗邊閱讀中' },
+    win_right_read: { left: 57, top: 67, scale: 0.75, flipX: true,  pose: 'read',               bubble: '📖 窗邊閱讀中' },
+    win_left_sit:   { left: 39, top: 68, scale: 0.74, flipX: false, pose: 'window_cushion_sit', bubble: '🌤️ 窗台賞景' },
+    win_right_sit:  { left: 59, top: 68, scale: 0.74, flipX: true,  pose: 'window_cushion_sit', bubble: '🌤️ 窗台賞景' },
+    win_floor_gaze: { left: 44, top: 76, scale: 0.82, flipX: false, pose: 'window_stand_gaze',  bubble: '🌿 窗前靜思' },
+    rug_sofa_read:  { left: 72, top: 90, scale: 0.96, flipX: false, pose: 'read',               bubble: '📖 地毯悠閒看書' },
+    rug_sit:        { left: 34, top: 88, scale: 0.95, flipX: false, pose: 'sitting_pool',       bubble: '🐾 悠閒發呆' },
+    cabinet_stand:  { left: 26, top: 82, scale: 0.95, flipX: true,  pose: 'standing',           bubble: '🔍 挑一款好茶' }
   };
 
   function refreshCatPoseBubble() {
@@ -807,9 +849,7 @@
     if (spotName === 'swinging') el.catActor.classList.add('is-swinging');
     el.catActor.classList.toggle('is-facing-left', Boolean(cfg.flipX));
 
-    if (spotName === 'sofa_lie') {
-      pickSofaLieImage();
-    }
+    pickPoseImageForSpot(spotName);
     syncCatVisuals();
     refreshCatPoseBubble();
   }
@@ -1166,10 +1206,18 @@
     if (!el.catImg) return;
     el.catImg.addEventListener('error', () => {
       const currentSrc = el.catImg.getAttribute('src') || '';
-      if (currentSrc.includes('cat_sofa_2.png')) {
-        activeSofaLieSrc = withAssetVer('assets/cat_sofa.png');
-        el.catImg.src = activeSofaLieSrc;
-        lastAppliedCatSrc = activeSofaLieSrc;
+      if (currentSrc.includes('cat_sofa_2.png') || currentSrc.includes('cat_sitting_1.png')) {
+        activePoseSrc = withAssetVer('assets/cat_sofa.png');
+        el.catImg.src = activePoseSrc;
+        lastAppliedCatSrc = activePoseSrc;
+      } else if (currentSrc.includes('cat_pajama_read_2.png')) {
+        activePoseSrc = withAssetVer('assets/cat_pajama_read_1.png');
+        el.catImg.src = activePoseSrc;
+        lastAppliedCatSrc = activePoseSrc;
+      } else if (currentSrc.includes('cat_sitting_2.png')) {
+        activePoseSrc = withAssetVer('assets/cat_sitting.png');
+        el.catImg.src = activePoseSrc;
+        lastAppliedCatSrc = activePoseSrc;
       } else if (!currentSrc.includes('cat_default.png')) {
         const defSrc = withAssetVer('assets/cat_default.png');
         el.catImg.src = defSrc;
@@ -1202,7 +1250,7 @@
     nightBgProbe.onload = () => { probedAssets.nightBgImg = nightBgProbe; syncBackgroundImg(); };
     nightBgProbe.src = withAssetVer('assets/tearoom-night.png');
 
-    const extraPoses = ['window_gaze', 'window_read', 'pajama_read', 'sofa', 'sofa_2'];
+    const extraPoses = ['window_gaze', 'window_gaze_1', 'window_read', 'pajama_read_1', 'pajama_read_2', 'sofa', 'sofa_2', 'sitting_1', 'sitting_2'];
     const allSlots = [...new Set([...Object.keys(OUTFIT_SLOTS), ...extraPoses])];
     allSlots.forEach((slot) => {
       const url = withAssetVer(`assets/cat_${slot}.png`);
@@ -1375,7 +1423,7 @@
       customAssets = { bgDataUrl: '', catSlots: {} };
       customBgImg = null;
       localStorage.removeItem(ASSETS_KEY);
-      if (el.navAvatarImg) el.navAvatarImg.src = 'assets/cat_default.png';
+      if (el.navAvatarImg) el.navAvatarImg.src = withAssetVer('assets/cat_default.png');
       syncCatVisuals();
       showToast('已還原預設圖檔與手繪水彩插畫。');
     });
@@ -1451,7 +1499,7 @@
       e.stopPropagation();
       openCabinetModal();
     });
-    const WIN_CYCLE = ['win_left_read', 'win_right_read', 'win_pillow_sit', 'win_floor_gaze'];
+    const WIN_CYCLE = ['win_floor_gaze', 'win_left_sit', 'win_right_sit', 'win_left_read', 'win_right_read'];
     el.hotspotWindow.addEventListener('click', (e) => {
       e.stopPropagation();
       const idx = WIN_CYCLE.indexOf(scene.cat.state);
