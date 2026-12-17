@@ -2370,7 +2370,7 @@ body.is-night .dual-toggle-btn.is-active {
   background-color: transparent !important;
 }
 
-/* v57：茶品資料卡左圖右文佈局（手機與電腦皆保持 42% : 58% 並排） */
+/* v58：茶品資料卡左圖右文佈局 + 日夜雙模式高對比修復 */
 .detail-hero-split {
   display: grid;
   grid-template-columns: 42% minmax(0, 1fr);
@@ -2426,10 +2426,10 @@ body.is-night .dual-toggle-btn.is-active {
 }
 .detail-hero-name {
   margin: 0;
-  font-size: 1.06rem;
+  font-size: 1.08rem;
   line-height: 1.32;
   font-weight: 700;
-  color: var(--text-ink, #2C302E);
+  color: #1A202C !important;
   word-break: break-word;
 }
 .detail-hero-badges {
@@ -2442,12 +2442,13 @@ body.is-night .dual-toggle-btn.is-active {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  background: rgba(124, 144, 112, 0.14);
-  color: #2f3e34;
+  background: #EDF2F7;
+  border: 1px solid #CBD5E0;
+  color: #2D3748 !important;
 }
 .detail-cat-badge .dot {
   width: 8px;
@@ -2458,44 +2459,46 @@ body.is-night .dual-toggle-btn.is-active {
 .detail-year-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.74rem;
-  color: #475569;
-  background: #f1f5f9;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #2D3748 !important;
+  background: #EDF2F7;
+  border: 1px solid #CBD5E0;
 }
 .detail-hero-specs {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 4px;
+  gap: 5px;
   font-size: 0.81rem;
   line-height: 1.38;
-  color: #334155;
-  padding: 8px 10px;
+  padding: 9px 11px;
   border-radius: 10px;
-  background: rgba(244, 247, 242, 0.85);
-  border: 1px solid rgba(124, 144, 112, 0.16);
+  background: #23302B;
+  border: 1px solid #354740;
+  color: #FFFFFF;
 }
 .detail-hero-spec-row {
   display: flex;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 .detail-hero-spec-label {
-  color: #64748b;
+  color: #CBD5E0 !important;
   flex-shrink: 0;
 }
 .detail-hero-spec-val {
-  color: #1e293b;
+  color: #FFFFFF !important;
   font-weight: 600;
   text-align: right;
   word-break: break-word;
 }
 .detail-hero-desc {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   line-height: 1.5;
-  color: #475569;
+  color: #4A5568 !important;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -2506,46 +2509,116 @@ body.is-night .dual-toggle-btn.is-active {
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(124, 144, 112, 0.12);
-  border: 1px solid rgba(124, 144, 112, 0.22);
+  background: #E6F0E9;
+  border: 1px solid #B7CEBE;
   margin-bottom: 12px;
   font-size: 0.85rem;
-  color: #2f3e34;
+  color: #1E3A2F !important;
 }
 .detail-brew-banner strong {
-  font-size: 0.94rem;
+  font-size: 0.95rem;
+  color: #1E3A2F !important;
 }
-body.is-night .detail-hero-photo {
+.detail-brew-banner .detail-brew-sub {
+  font-size: 0.78rem;
+  color: #2D5242;
+  margin-top: 2px;
+}
+.detail-custom-input {
+  margin-top: 6px;
+}
+/* 夜間模式：整個彈窗轉深底，確保所有文字高對比清晰 */
+body.is-night #detail-modal .modal-card {
+  background: #1B2320;
+  color: #F1F5F9;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+body.is-night #detail-modal .modal-header {
+  border-bottom-color: rgba(148, 163, 184, 0.18);
+}
+body.is-night #detail-modal .modal-header h2 {
+  color: #F8FAFC !important;
+}
+body.is-night #detail-modal .modal-subtitle {
+  color: #CBD5E1 !important;
+}
+body.is-night #detail-modal .icon-btn {
+  color: #E2E8F0;
+}
+body.is-night #detail-modal .detail-hero-photo {
   background: linear-gradient(145deg, #27322c 0%, #1e2622 100%);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
-body.is-night .detail-hero-name {
-  color: #f1f5f9;
+body.is-night #detail-modal .detail-hero-name {
+  color: #F8FAFC !important;
 }
-body.is-night .detail-cat-badge {
-  background: rgba(104, 211, 145, 0.18);
-  color: #d1fae5;
+body.is-night #detail-modal .detail-cat-badge,
+body.is-night #detail-modal .detail-year-badge {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #E2E8F0 !important;
 }
-body.is-night .detail-year-badge {
-  background: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+body.is-night #detail-modal .detail-hero-specs {
+  background: #121816;
+  border-color: rgba(148, 163, 184, 0.24);
 }
-body.is-night .detail-hero-specs {
-  background: rgba(30, 41, 36, 0.72);
-  border-color: rgba(148, 163, 184, 0.22);
-  color: #e2e8f0;
+body.is-night #detail-modal .detail-hero-desc {
+  color: #CBD5E1 !important;
 }
-body.is-night .detail-hero-spec-label {
-  color: #94a3b8;
+body.is-night #detail-modal .detail-section-title {
+  color: #F1F5F9 !important;
 }
-body.is-night .detail-hero-spec-val {
-  color: #f1f5f9;
+body.is-night #detail-modal .detail-total-purchase {
+  color: #E2E8F0 !important;
 }
-body.is-night .detail-hero-desc {
-  color: #cbd5e1;
+body.is-night #detail-modal .preview-table th {
+  background: #24302B;
+  color: #E2E8F0;
 }
-body.is-night .detail-brew-banner {
-  background: rgba(104, 211, 145, 0.14);
-  border-color: rgba(104, 211, 145, 0.28);
-  color: #e2e8f0;
+body.is-night #detail-modal .preview-table td {
+  color: #E2E8F0;
+  border-color: rgba(148, 163, 184, 0.16);
+}
+body.is-night #detail-modal .accordion-detail-row td {
+  background: #222D28;
+}
+body.is-night #detail-modal .accordion-detail-row .pre-wrap {
+  color: #CBD5E1 !important;
+}
+body.is-night #detail-modal .timeline-item {
+  background: #232E29;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+body.is-night #detail-modal .timeline-date {
+  color: #A7F3D0 !important;
+}
+body.is-night #detail-modal .timeline-item .pre-wrap {
+  color: #E2E8F0 !important;
+}
+body.is-night #detail-modal .detail-brew-banner {
+  background: #24382F;
+  border-color: rgba(104, 211, 145, 0.35);
+  color: #E6F7ED !important;
+}
+body.is-night #detail-modal .detail-brew-banner strong,
+body.is-night #detail-modal .detail-brew-banner .detail-brew-sub {
+  color: #E6F7ED !important;
+}
+body.is-night #detail-modal .inline-diary-form {
+  background: #222C28;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+body.is-night #detail-modal .inline-diary-form label {
+  color: #E2E8F0 !important;
+}
+body.is-night #detail-modal .inline-diary-form input,
+body.is-night #detail-modal .inline-diary-form select,
+body.is-night #detail-modal .inline-diary-form textarea {
+  background: #141B18;
+  color: #F8FAFC;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+body.is-night #detail-modal .btn-ghost {
+  color: #E2E8F0;
+  border-color: rgba(148, 163, 184, 0.35);
 }

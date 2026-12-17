@@ -13,7 +13,7 @@ tea-inventory-pwa/
 ├── app.js              # 水彩茶室、天氣穿搭、Notion API 雙向同步、模糊歸類與封面壓縮快取
 ├── Code.gs             # Google Apps Script 橋樑腳本（支援分頁、封面讀取與泡茶回寫）
 ├── manifest.json       # PWA 安裝設定檔
-├── service-worker.js   # 離線快取 Service Worker（目前版本：tea-inventory-v57）
+├── service-worker.js   # 離線快取 Service Worker（目前版本：tea-inventory-v58）
 ├── icon.svg            # 向量應用程式圖示
 ├── assets/             # 自訂水彩圖檔放置區
 │   └── README.txt      # 預設圖檔命名對照說明
@@ -348,7 +348,7 @@ function notionFetch(path, method, payload, token) {
   };
   if (payload) options.payload = JSON.stringify(payload);
 
-  const response = UrlFetchApp.fetch('https://api.notion.com/v57' + path, options);
+  const response = UrlFetchApp.fetch('https://api.notion.com/v58' + path, options);
   const code = response.getResponseCode();
   const data = JSON.parse(response.getContentText() || '{}');
 

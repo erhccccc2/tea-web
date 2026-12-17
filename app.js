@@ -2,7 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'tea_inventory_v2';
-  const ASSET_VER = '57';
+  const ASSET_VER = '58';
   let activePoseSrc = '';
   let lastPoseNightMode = null;
   const BREW_LOGS_KEY = 'tea_brew_logs_v2';
@@ -2125,6 +2125,72 @@
     `;
   }
 
+  const CUSTOM_OPTIONS_KEY = 'tea_custom_options_v1';
+
+  function loadCustomOptions() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_OPTIONS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        teaware: Array.isArray(parsed.teaware) ? parsed.teaware : [],
+        selection: Array.isArray(parsed.selection) ? parsed.selection : []
+      };
+    } catch {
+      return { teaware: [], selection: [] };
+    }
+  }
+
+  function saveCustomOption(kind, value) {
+    const val = String(value || '').trim();
+    if (!val) return;
+    const opts = loadCustomOptions();
+    if (!opts[kind].includes(val)) {
+      opts[kind].push(val);
+      try { localStorage.setItem(CUSTOM_OPTIONS_KEY, JSON.stringify(opts)); } catch {}
+    }
+  }
+
+  function getUniqueTeawareOptions() {
+    const set = new Set();
+    const custom = loadCustomOptions();
+    teas.forEach((t) => {
+      (t.diaries || []).forEach((d) => {
+        const v = String(d.teaware || '').trim();
+        if (v) set.add(v);
+      });
+    });
+    custom.teaware.forEach((v) => { if (String(v).trim()) set.add(String(v).trim()); });
+    if (set.size === 0) {
+      ['紫砂壺', '蓋碗', '玻璃杯', '飄逸杯'].forEach((v) => set.add(v));
+    }
+    return Array.from(set);
+  }
+
+  function getUniqueSelectionOptions(currentTea) {
+    const ordered = [];
+    const seen = new Set();
+    const add = (raw) => {
+      const v = String(raw || '').trim();
+      if (!v || seen.has(v)) return;
+      seen.add(v);
+      ordered.push(v);
+    };
+    // 優先排列目前這款茶葉本身購買記錄裡的包裝
+    if (currentTea && Array.isArray(currentTea.purchases)) {
+      currentTea.purchases.forEach((p) => add(p.pack));
+    }
+    // 其次彙整所有購買記錄與飲茶報告的包裝／選取
+    teas.forEach((t) => {
+      (t.purchases || []).forEach((p) => add(p.pack));
+      (t.diaries || []).forEach((d) => add(d.selection));
+    });
+    loadCustomOptions().selection.forEach(add);
+    if (ordered.length === 0) {
+      ['散茶', '泡袋', '拆餅茶', '小方片'].forEach(add);
+    }
+    return ordered;
+  }
+
   function openDetailModal(id, options = {}) {
     const tea = teas.find((t) => t.id === id);
     if (!tea) return;
@@ -2137,6 +2203,8 @@
     const totalInLabel = (Number(tea.totalIn) || 0) > 0 ? `${Number(tea.totalIn)} g` : '—';
     const avgPriceLabel = (Number(tea.avgPrice) || 0) > 0 ? `HK$ ${Number(tea.avgPrice).toFixed(2)}/g` : '—';
     const detailCover = tea.coverDataUrl || tea.coverUrl || '';
+    const teawareOptions = getUniqueTeawareOptions();
+    const selectionOptions = getUniqueSelectionOptions(tea);
 
     el.detailModalTitle.textContent = isBrewMode ? '填寫沖泡紀錄' : '茶品資料卡';
     el.detailModalSubtitle.textContent = isBrewMode
@@ -2148,7 +2216,7 @@
         <div class="detail-brew-banner">
           <div>
             <strong>${escapeHtml(tea.name)}</strong>
-            <div style="font-size:0.78rem;opacity:0.85;margin-top:2px;">剩餘 ${tea.weight} ${escapeHtml(tea.unit)} · ${escapeHtml(tea.category || '其他')}${tea.year ? ' · ' + escapeHtml(String(tea.year)) + ' 年' : ''}</div>
+            <div class="detail-brew-sub">剩餘 ${tea.weight} ${escapeHtml(tea.unit)} · ${escapeHtml(tea.category || '其他')}${tea.year ? ' · ' + escapeHtml(String(tea.year)) + ' 年' : ''}</div>
           </div>
           <button type="button" class="btn btn-ghost" id="detail-view-card-btn" style="min-height:32px;padding:4px 10px;font-size:0.78rem;flex-shrink:0;">查看資料卡</button>
         </div>
@@ -2216,18 +2284,22 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="diary-teaware">茶具</label>
-              <input type="text" id="diary-teaware" placeholder="例如：紫砂壺、蓋碗、舊記錄" />
+              <label for="diary-teaware-select">茶具</label>
+              <select id="diary-teaware-select">
+                <option value="">— 請選擇茶具 —</option>
+                ${teawareOptions.map((opt) => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('')}
+                <option value="__other__">➕ 其他（自行輸入新增）</option>
+              </select>
+              <input type="text" id="diary-teaware-custom" class="detail-custom-input" placeholder="請輸入新的茶具名稱..." hidden />
             </div>
             <div class="form-group">
-              <label for="diary-selection">包裝</label>
-              <input type="text" id="diary-selection" list="diary-pack-options" placeholder="散茶、泡袋、拆餅茶、小方片…" />
-              <datalist id="diary-pack-options">
-                <option value="散茶"></option>
-                <option value="泡袋"></option>
-                <option value="拆餅茶"></option>
-                <option value="小方片"></option>
-              </datalist>
+              <label for="diary-selection-select">包裝</label>
+              <select id="diary-selection-select">
+                <option value="">— 請選擇包裝 —</option>
+                ${selectionOptions.map((opt) => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('')}
+                <option value="__other__">➕ 其他（自行輸入新增）</option>
+              </select>
+              <input type="text" id="diary-selection-custom" class="detail-custom-input" placeholder="請輸入新的包裝名稱..." hidden />
             </div>
           </div>
           <div class="form-group">
@@ -2364,7 +2436,7 @@
               </div>
               <div class="form-group">
                 <label>包裝</label>
-                <input type="text" class="edit-d-selection" list="diary-pack-options" value="${escapeHtml(d.selection || d.time || '')}" />
+                <input type="text" class="edit-d-selection" value="${escapeHtml(d.selection || d.time || '')}" />
               </div>
             </div>
             <div class="form-group">
@@ -2415,14 +2487,49 @@
       }
     }
 
+    const teawareSelect = document.getElementById('diary-teaware-select');
+    const teawareCustom = document.getElementById('diary-teaware-custom');
+    const selectionSelect = document.getElementById('diary-selection-select');
+    const selectionCustom = document.getElementById('diary-selection-custom');
+
+    if (teawareSelect && teawareCustom) {
+      teawareSelect.addEventListener('change', () => {
+        const isOther = teawareSelect.value === '__other__';
+        teawareCustom.hidden = !isOther;
+        if (isOther) teawareCustom.focus();
+      });
+    }
+    if (selectionSelect && selectionCustom) {
+      selectionSelect.addEventListener('change', () => {
+        const isOther = selectionSelect.value === '__other__';
+        selectionCustom.hidden = !isOther;
+        if (isOther) selectionCustom.focus();
+      });
+    }
+
     const diaryForm = document.getElementById('detail-diary-form');
     if (diaryForm) {
       diaryForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const date = document.getElementById('diary-date').value || new Date().toISOString().slice(0, 10);
         const dose = Math.max(0, Number(document.getElementById('diary-dose').value) || 0);
-        const teaware = document.getElementById('diary-teaware').value.trim();
-        const selection = document.getElementById('diary-selection').value.trim();
+
+        let teaware = '';
+        if (teawareSelect && teawareSelect.value === '__other__') {
+          teaware = teawareCustom ? teawareCustom.value.trim() : '';
+          if (teaware) saveCustomOption('teaware', teaware);
+        } else if (teawareSelect) {
+          teaware = teawareSelect.value.trim();
+        }
+
+        let selection = '';
+        if (selectionSelect && selectionSelect.value === '__other__') {
+          selection = selectionCustom ? selectionCustom.value.trim() : '';
+          if (selection) saveCustomOption('selection', selection);
+        } else if (selectionSelect) {
+          selection = selectionSelect.value.trim();
+        }
+
         const notes = document.getElementById('diary-notes').value.trim();
 
         const idx = teas.findIndex((t) => t.id === tea.id);
