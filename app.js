@@ -2,7 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'tea_inventory_v2';
-  const ASSET_VER = '58';
+  const ASSET_VER = '61';
   let activePoseSrc = '';
   let lastPoseNightMode = null;
   const BREW_LOGS_KEY = 'tea_brew_logs_v2';
@@ -1935,7 +1935,7 @@
       if (!s) return;
       shopCounts.set(s, (shopCounts.get(s) || 0) + 1);
     });
-    const sortedShops = [...shopCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'));
+    const sortedShops = [...shopCounts.entries()].sort((a, b) => compareStrokeShortFirst(a[0], b[0]));
     el.filterShop.innerHTML = '<option value="">全部店舖</option>' +
       sortedShops.map(([s, cnt]) => `<option value="${escapeHtml(s)}">${escapeHtml(s)} (${cnt})</option>`).join('');
     if (shopCounts.has(currentShop)) el.filterShop.value = currentShop;
@@ -2125,6 +2125,20 @@
     `;
   }
 
+  const STROKE_COLLATOR = new Intl.Collator('zh-Hant-HK', { collation: 'stroke' });
+
+  function compareStrokeShortFirst(a, b) {
+    const sa = String(a || '').trim();
+    const sb = String(b || '').trim();
+    if (sa === sb) return 0;
+    const fa = sa.charAt(0);
+    const fb = sb.charAt(0);
+    if (fa && fb && fa === fb && sa.length !== sb.length) {
+      return sa.length - sb.length;
+    }
+    return STROKE_COLLATOR.compare(sa, sb);
+  }
+
   const CUSTOM_OPTIONS_KEY = 'tea_custom_options_v1';
 
   function loadCustomOptions() {
@@ -2163,32 +2177,39 @@
     if (set.size === 0) {
       ['紫砂壺', '蓋碗', '玻璃杯', '飄逸杯'].forEach((v) => set.add(v));
     }
-    return Array.from(set);
+    return Array.from(set).sort(compareStrokeShortFirst);
   }
 
   function getUniqueSelectionOptions(currentTea) {
-    const ordered = [];
-    const seen = new Set();
-    const add = (raw) => {
-      const v = String(raw || '').trim();
-      if (!v || seen.has(v)) return;
-      seen.add(v);
-      ordered.push(v);
-    };
-    // 優先排列目前這款茶葉本身購買記錄裡的包裝
+    const ownSet = new Set();
+    const otherSet = new Set();
     if (currentTea && Array.isArray(currentTea.purchases)) {
-      currentTea.purchases.forEach((p) => add(p.pack));
+      currentTea.purchases.forEach((p) => {
+        const v = String(p.pack || '').trim();
+        if (v) ownSet.add(v);
+      });
     }
-    // 其次彙整所有購買記錄與飲茶報告的包裝／選取
     teas.forEach((t) => {
-      (t.purchases || []).forEach((p) => add(p.pack));
-      (t.diaries || []).forEach((d) => add(d.selection));
+      (t.purchases || []).forEach((p) => {
+        const v = String(p.pack || '').trim();
+        if (v && !ownSet.has(v)) otherSet.add(v);
+      });
+      (t.diaries || []).forEach((d) => {
+        const v = String(d.selection || '').trim();
+        if (v && !ownSet.has(v)) otherSet.add(v);
+      });
     });
-    loadCustomOptions().selection.forEach(add);
-    if (ordered.length === 0) {
-      ['散茶', '泡袋', '拆餅茶', '小方片'].forEach(add);
+    loadCustomOptions().selection.forEach((raw) => {
+      const v = String(raw || '').trim();
+      if (v && !ownSet.has(v)) otherSet.add(v);
+    });
+    if (ownSet.size === 0 && otherSet.size === 0) {
+      ['散茶', '泡袋', '拆餅茶', '小方片'].forEach((v) => otherSet.add(v));
     }
-    return ordered;
+    return [
+      ...Array.from(ownSet).sort(compareStrokeShortFirst),
+      ...Array.from(otherSet).sort(compareStrokeShortFirst)
+    ];
   }
 
   function openDetailModal(id, options = {}) {
