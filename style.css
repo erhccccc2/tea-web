@@ -2571,3 +2571,14 @@ body.is-night .detail-brew-banner {
   width: 100%;
   margin-top: 6px;
 }
+
+.report-chart-hint {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.74rem;
+  color: #7c8b82;
+  letter-spacing: 0.02em;
+}
+.report-card.is-night .report-chart-hint {
+  color: #94a3b8;
+}

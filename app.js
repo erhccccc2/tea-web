@@ -297,7 +297,8 @@
   let openedFilterOnly = false;
   let activeStatFilter = 'instock';
   let reportYear = 2026;
-  let reportDrillMonth = new Date().getMonth() + 1;
+  let reportDrillMonth = null;
+  let sessionRandomOrder = new Map();
 
   let customAssets = { bgDataUrl: '', catSlots: {} };
   let probedAssets = { bgImg: null, nightBgImg: null, catUrls: {} };
@@ -354,6 +355,7 @@
     btnYearNext: document.getElementById('btn-year-next'),
     reportCard: document.getElementById('report-card'),
     monthlyBarChart: document.getElementById('monthly-bar-chart'),
+    reportChartHint: document.getElementById('report-chart-hint'),
     reportDrilldown: document.getElementById('report-drilldown'),
     reportDrilldownTitle: document.getElementById('report-drilldown-title'),
     btnCloseDrilldown: document.getElementById('btn-close-drilldown'),
@@ -1567,10 +1569,7 @@
         const barCol = e.target.closest('.bar-col[data-month]');
         if (barCol) {
           const m = Number(barCol.getAttribute('data-month'));
-          reportDrillMonth = m;
-          renderMonthlyReport();
-        } else if (reportDrillMonth === null) {
-          reportDrillMonth = new Date().getMonth() + 1;
+          reportDrillMonth = reportDrillMonth === m ? null : m;
           renderMonthlyReport();
         }
       });
@@ -1768,9 +1767,11 @@
     if (!el.reportDrilldown) return;
     if (reportDrillMonth === null) {
       el.reportDrilldown.hidden = true;
+      if (el.reportChartHint) el.reportChartHint.hidden = false;
       return;
     }
     el.reportDrilldown.hidden = false;
+    if (el.reportChartHint) el.reportChartHint.hidden = true;
     el.reportDrilldownTitle.textContent = reportDrillMonth === 0
       ? `${reportYear} 年全年沖泡記錄`
       : `${reportYear} 年 ${reportDrillMonth} 月沖泡記錄`;
@@ -1990,10 +1991,24 @@
     return tea.purchaseDate || '';
   }
 
+  function assignSessionRandomOrder(forceReset = false) {
+    if (forceReset) sessionRandomOrder = new Map();
+    const missingIds = teas.map((t) => t.id).filter((id) => !sessionRandomOrder.has(id));
+    if (missingIds.length === 0) return;
+    // Fisher-Yates 洗牌演算法（僅寫入當次記憶體 Map，不覆寫原始資料）
+    for (let i = missingIds.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [missingIds[i], missingIds[j]] = [missingIds[j], missingIds[i]];
+    }
+    const base = sessionRandomOrder.size;
+    missingIds.forEach((id, idx) => sessionRandomOrder.set(id, base + idx));
+  }
+
   function getFilteredAndSortedTeas() {
     const query = el.searchInput.value.trim().toLowerCase();
     const shopFilter = el.filterShop ? el.filterShop.value : '';
-    const sortBy = (el.sortStock && el.sortStock.value) || (el.sortPurchase && el.sortPurchase.value) || 'updated-desc';
+    assignSessionRandomOrder(false);
+    const sortBy = (el.sortStock && el.sortStock.value) || (el.sortPurchase && el.sortPurchase.value) || 'random';
 
     const filtered = teas.filter((t) => {
       if (activeCategory && t.category !== activeCategory) return false;
@@ -2019,6 +2034,8 @@
         case 'purchases-desc': return (b.purchases?.length || 0) - (a.purchases?.length || 0);
         case 'avgprice-desc': return (Number(b.avgPrice) || 0) - (Number(a.avgPrice) || 0);
         case 'price-desc': return (Number(b.price) || 0) - (Number(a.price) || 0);
+        case 'random':
+          return (sessionRandomOrder.get(a.id) ?? 0) - (sessionRandomOrder.get(b.id) ?? 0);
         case 'updated-desc':
         default: return (b.updatedAt || 0) - (a.updatedAt || 0);
       }
@@ -3469,6 +3486,8 @@
           return true;
         });
         brewLogs = [...localOnlyLogs, ...notionBrewEntries.values()];
+        reportDrillMonth = null;
+        assignSessionRandomOrder(true);
         saveToStorage();
         renderAll();
         nextTeas.forEach((t) => {
