@@ -1927,7 +1927,7 @@
     el.statDepletedCount.textContent = depletedCount.toLocaleString('zh-Hant');
   }
 
-  const strokeCollator = new Intl.Collator('zh-Hant-HK', { collation: 'stroke' });
+  const strokeCollator = new Intl.Collator('zh-Hant-HK', { collation: 'stroke', numeric: true });
 
   function sortByStrokeAndPrefix(a, b) {
     const strA = String(a || '').trim();
@@ -1941,6 +1941,28 @@
       return strokeCollator.compare(strA, strB);
     }
     return firstCmp;
+  }
+
+  function sortTeaByNumberStrokeLength(a, b) {
+    const strA = String(a || '').trim();
+    const strB = String(b || '').trim();
+    if (strA === strB) return 0;
+
+    const matchA = strA.match(/^(\d+)\s*(.*)$/);
+    const matchB = strB.match(/^(\d+)\s*(.*)$/);
+
+    // 第一順位：數字開頭排在前面，並依數值由小至大排列
+    if (matchA && !matchB) return -1;
+    if (!matchA && matchB) return 1;
+    if (matchA && matchB) {
+      const numA = Number(matchA[1]);
+      const numB = Number(matchB[1]);
+      if (numA !== numB) return numA - numB;
+      return sortByStrokeAndPrefix(matchA[2], matchB[2]);
+    }
+
+    // 第二、三順位：繁體筆畫由少至多 ➔ 同字頭字數由少至多
+    return sortByStrokeAndPrefix(strA, strB);
   }
 
   const CUSTOM_OPTIONS_KEY = 'tea_custom_options_v1';
@@ -2008,7 +2030,7 @@
     const query = el.searchInput.value.trim().toLowerCase();
     const shopFilter = el.filterShop ? el.filterShop.value : '';
     assignSessionRandomOrder(false);
-    const sortBy = (el.sortStock && el.sortStock.value) || (el.sortPurchase && el.sortPurchase.value) || 'random';
+    const sortBy = (el.sortStock && el.sortStock.value) || (el.sortPurchase && el.sortPurchase.value) || (activeCategory ? 'cat-smart' : 'random');
 
     const filtered = teas.filter((t) => {
       if (activeCategory && t.category !== activeCategory) return false;
@@ -2034,6 +2056,8 @@
         case 'purchases-desc': return (b.purchases?.length || 0) - (a.purchases?.length || 0);
         case 'avgprice-desc': return (Number(b.avgPrice) || 0) - (Number(a.avgPrice) || 0);
         case 'price-desc': return (Number(b.price) || 0) - (Number(a.price) || 0);
+        case 'cat-smart':
+          return sortTeaByNumberStrokeLength(a.name, b.name);
         case 'random':
           return (sessionRandomOrder.get(a.id) ?? 0) - (sessionRandomOrder.get(b.id) ?? 0);
         case 'updated-desc':
