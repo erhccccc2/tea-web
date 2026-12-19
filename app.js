@@ -1024,7 +1024,7 @@
     const coverSrc = picked.coverDataUrl || picked.coverUrl || '';
     el.oracleBody.innerHTML = `
       ${coverSrc ? `<div class="oracle-cover-banner"><img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(picked.name)}" /></div>` : ''}
-      <div class="oracle-ticket">
+      <div class="oracle-ticket is-clickable" id="oracle-ticket-card" role="button" tabindex="0" aria-label="查看茶品資料">
         <div class="oracle-ticket-title">${escapeHtml(picked.name)}</div>
         <div class="oracle-ticket-meta">
           <span>${picked.year ? `${picked.year} 年` : '年份未記'}</span>
@@ -1033,6 +1033,7 @@
           ${picked.shop ? `<span>·</span><span>${escapeHtml(picked.shop)}</span>` : ''}
         </div>
         ${picked.notes ? `<p class="oracle-ticket-notes">${escapeHtml(picked.notes)}</p>` : ''}
+        <div class="oracle-ticket-hint">查看茶品資料 ›</div>
       </div>
       <div class="oracle-ticket-actions">
         <button type="button" class="btn btn-primary" id="btn-oracle-brew">🍵 就泡這款</button>
@@ -1040,6 +1041,17 @@
       </div>
     `;
 
+    const oracleCard = document.getElementById('oracle-ticket-card');
+    if (oracleCard) {
+      const openOracleDetail = () => {
+        closeModal('oracle-modal');
+        openDetailModal(picked.id);
+      };
+      oracleCard.addEventListener('click', openOracleDetail);
+      oracleCard.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOracleDetail(); }
+      });
+    }
     document.getElementById('btn-oracle-brew').addEventListener('click', () => {
       closeModal('oracle-modal');
       openDetailModal(picked.id, { focusBrewForm: true });
@@ -1079,7 +1091,7 @@
     el.oracleBody.innerHTML = `
       <p class="oracle-poetic-quote">${escapeHtml(quote)}</p>
       ${coverSrc ? `<div class="oracle-cover-banner"><img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(picked.name)}" /></div>` : ''}
-      <div class="oracle-ticket">
+      <div class="oracle-ticket is-clickable" id="fortune-ticket-card" role="button" tabindex="0" aria-label="查看茶品資料">
         <div class="oracle-ticket-title">${escapeHtml(picked.name)}</div>
         <div class="oracle-ticket-meta">
           <span class="cat-dot-badge"><i style="background:${catColor}"></i>${escapeHtml(picked.category || '其他')}</span>
@@ -1088,6 +1100,7 @@
           <span>剩餘 ${picked.weight} ${escapeHtml(picked.unit)}</span>
         </div>
         ${picked.notes ? `<p class="oracle-ticket-notes">${escapeHtml(picked.notes)}</p>` : ''}
+        <div class="oracle-ticket-hint">查看茶品資料 ›</div>
       </div>
       <div class="oracle-ticket-actions">
         <button type="button" class="btn btn-primary" id="btn-fortune-brew">🍵 就泡這款</button>
@@ -1095,6 +1108,17 @@
       </div>
     `;
 
+    const fortuneCard = document.getElementById('fortune-ticket-card');
+    if (fortuneCard) {
+      const openFortuneDetail = () => {
+        closeModal('oracle-modal');
+        openDetailModal(picked.id);
+      };
+      fortuneCard.addEventListener('click', openFortuneDetail);
+      fortuneCard.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFortuneDetail(); }
+      });
+    }
     document.getElementById('btn-fortune-brew').addEventListener('click', () => {
       closeModal('oracle-modal');
       openDetailModal(picked.id, { focusBrewForm: true });
@@ -1142,6 +1166,7 @@
       }
       return true;
     });
+    filtered.sort((a, b) => sortTeaByNumberStrokeLength(a.name, b.name));
 
     if (filtered.length === 0) {
       el.cabinetTeaList.innerHTML = '<p style="font-size:0.86rem;color:#94A3B8;margin:8px 0;">找不到符合條件的在庫茶品。</p>';
