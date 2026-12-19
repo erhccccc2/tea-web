@@ -2582,3 +2582,16 @@ body.is-night .detail-brew-banner {
 .report-card.is-night .report-chart-hint {
   color: #94a3b8;
 }
+
+.insight-fav-total {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(124, 144, 112, 0.22);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #3f5245;
+}
+.report-card.is-night .insight-fav-total {
+  border-top-color: rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+}

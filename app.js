@@ -1827,7 +1827,9 @@
       if (sortedCats.length > 0) {
         const maxCatCnt = sortedCats[0][1];
         const tiedCats = sortedCats.filter(([, cnt]) => cnt === maxCatCnt);
-        const pct = Math.round((maxCatCnt / Math.max(1, periodEntries.length)) * 100);
+        const totalGramsRaw = periodEntries.reduce((sum, entry) => sum + (Number(entry.diary.dose) || 0), 0);
+        const totalGrams = Number(totalGramsRaw.toFixed(2));
+        const totalLabel = reportDrillMonth === 0 ? '年度總消耗' : '當月總消耗';
         favHtml = `
           <div class="insight-fav-list">
             ${tiedCats.map(([favCat, favCnt]) => `
@@ -1837,7 +1839,7 @@
               </div>
             `).join('')}
           </div>
-          <div class="insight-fav-sub">${tiedCats.length > 1 ? '並列第一 · ' : ''}佔該時段沖泡 ${pct}%</div>
+          <div class="insight-fav-total">${totalLabel}：${totalGrams} g</div>
         `;
       }
 
